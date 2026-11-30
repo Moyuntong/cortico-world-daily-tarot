@@ -7,6 +7,7 @@ import type { EventEnvelope, RunPhase, ToolDef, World, WorldHost, WorldWebUiDecl
 import { nowIso } from 'cortico/core/util.ts';
 import { DAILY_TAROT_CONFIG_GROUP, type DailyTarotConfigSection } from './config.ts';
 import { findTarotCard, type TarotCard } from './deck.ts';
+import { READING_NOTICE } from './reading-notice.ts';
 import { describePosition } from './spread-catalog.ts';
 import { isCardId, loadCardImage, TarotOverlay } from './overlay.ts';
 import { CARD_MEANINGS } from './meanings.ts';
@@ -316,7 +317,7 @@ export class DailyTarotWorld implements World {
 
   webUi(): WorldWebUiDecl {
     return {
-      panels: [{ id: 'tarot-table', title: '塔罗牌桌' }],
+      panels: [{ id: 'tarot-table', title: '塔罗牌桌', description: READING_NOTICE }],
       invoke: async (panel, method, args) => {
         if (panel !== 'tarot-table') throw new Error('未知面板');
         return this.invokePanel(method, args);
@@ -505,7 +506,7 @@ export class DailyTarotWorld implements World {
         type: READING_COMPLETED,
         ts: nowIso(this.opts.timezone),
         source: this.id,
-        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。\n${this.format(draft.reading)}`,
+        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。\n${READING_NOTICE}\n${this.format(draft.reading)}`,
         meta: { tableToken: first },
       }, { trigger: 'flush' }).catch((error) => {
         draft.delivery = undefined;

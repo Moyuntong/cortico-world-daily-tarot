@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6
+
+- Clarify the self-reflection purpose and decision-making limits in the card table, documentation, and reading instructions.
+
 ## 0.3.5
 
 - Open the daily table from short standalone chat phrases such as 今日塔罗 and 塔罗占卜.
