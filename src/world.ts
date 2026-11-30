@@ -459,7 +459,7 @@ export class DailyTarotWorld implements World {
         deferSave: overlay && first !== 'daily',
       });
       return {
-        token, size: first === 'daily' && this.state.dailyByDate[date] ? 1 : deck.length,
+        token, size: deck.length,
         positions: SPREADS[first].positions,
       };
     }

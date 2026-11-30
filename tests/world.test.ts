@@ -288,3 +288,21 @@ it('shows the spoken text verbatim only for the turn that receives the completed
     await world.stop();
   }
 });
+
+it('deals the full configured deck for daily draws and keeps the previously locked card', async () => {
+  const ctx = fakeWorldContext(DAILY_TAROT, { scratchDir });
+  const world = DAILY_TAROT.create(ctx);
+  const call = (method: string, args: unknown[]) => world.webUi!().invoke!('tarot-table', method, args);
+  const first = await call('shuffle', ['daily']) as { token: string; size: number; positions: unknown[] };
+  expect(first.size).toBe(78);
+  expect(first.positions).toHaveLength(1);
+  const result = await call('reveal', [first.token, 77]);
+  expect(result).toMatchObject({ complete: true });
+  await expect(call('reveal', [first.token, 0])).rejects.toThrow();
+  const repeat = await call('shuffle', ['daily']) as { token: string; size: number };
+  expect(repeat.size).toBe(78);
+  expect(await call('reveal', [repeat.token, 17])).toEqual(result);
+
+  ctx.persist({ deckScope: 'major-only' });
+  expect(await call('shuffle', ['daily'])).toMatchObject({ size: 22 });
+});
