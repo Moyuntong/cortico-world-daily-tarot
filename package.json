@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-daily-tarot",
-  "version": "0.3.19",
+  "version": "0.3.20",
   "type": "module",
   "description": "用于自我观察的韦特塔罗扩展，提供十一种牌阵、互动箱庭和抽牌档案",
   "license": "MIT",
@@ -18,10 +18,23 @@
     "kind": "world",
     "api": 6,
     "displayName": "塔罗占卜-Daily Tarot",
-    "tags": [],
+    "tags": [
+      "browser",
+      "experimental"
+    ],
     "describe": "describe.json",
     "webUiClient": "dist/webui.js",
-    "webUiStyle": "dist/webui.css"
+    "webUiStyle": "dist/webui.css",
+    "locales": {
+      "zh": {
+        "displayName": "塔罗占卜-Daily Tarot",
+        "description": "用于自我观察的韦特塔罗扩展，提供十一种牌阵、互动箱庭和抽牌档案"
+      },
+      "en": {
+        "displayName": "Daily Tarot",
+        "description": "A Rider–Waite–Smith tarot extension for self-reflection with eleven spreads, an interactive card table, and local reading history."
+      }
+    }
   },
   "files": [
     "src",
@@ -50,5 +63,9 @@
   },
   "dependencies": {
     "ws": "8.23.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Moyuntong/cortico-world-daily-tarot.git"
   }
 }
