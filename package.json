@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-daily-tarot",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "type": "module",
   "description": "用于自我观察的韦特塔罗扩展，提供十一种牌阵、互动箱庭和抽牌档案",
   "license": "MIT",

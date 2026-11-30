@@ -222,10 +222,11 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   function updateRecommendation(): void {
     const recommended = recommendSpread(question.value);
     if (!manualSelection && !current) spread = recommended?.spread ?? options.spread ?? 'daily';
-    suggestion.hidden = quickShuffle.hidden = !recommended;
+    suggestion.hidden = !question.value.trim();
+    quickShuffle.hidden = !recommended;
     suggestion.textContent = recommended
       ? `推荐「${SPREADS[recommended.spread].nameZh}」。${recommended.reason}${spread !== recommended.spread ? ` 当前选择：${SPREADS[spread].nameZh}。` : ''}`
-      : '';
+      : '还看不出更适合哪种牌阵。可以补一句你想比较、回顾或理清什么，也可以直接选。';
     for (const button of spreadButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.spread === spread));
       button.dataset.recommended = String(button.dataset.spread === recommended?.spread);
