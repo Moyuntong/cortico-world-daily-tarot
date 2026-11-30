@@ -13,7 +13,7 @@ interface Table {
 interface History {
   date: string;
   month: string;
-  readings: { date: string; cards: DrawnCard[]; spread: string; question?: string }[];
+  readings: { date: string; cards: DrawnCard[]; spread: string; question?: string; createdAt?: string; transcript?: string[] }[];
 }
 
 export interface TableContext {
@@ -140,13 +140,23 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
 
   const month = element('input', 'tarot-month');
   month.type = 'month';
+  month.setAttribute('aria-label', '选择月份');
   const calendar = element('div', 'daily-tarot-calendar');
   const records = element('div', 'daily-tarot-records');
-  const historyStatus = element('p');
+  const historyStatus = element('p', 'tarot-status');
   historyStatus.setAttribute('role', 'status');
-  const monthLabel = element('label', null, '月份 ');
-  monthLabel.append(month);
-  archive.append(element('h2', null, '抽牌日历与历史'), monthLabel, historyStatus, calendar, records);
+  const monthStats = element('p', 'tarot-history-stats');
+  const navigator = element('div', 'tarot-history-nav');
+  const previous = makeButton('上月');
+  const nextMonth = makeButton('下月');
+  const today = makeButton('今天');
+  const refresh = makeButton('刷新');
+  navigator.append(previous, month, nextMonth, today, refresh);
+  const calendarPanel = element('div', 'tarot-history-calendar-panel');
+  calendarPanel.append(navigator, monthStats, calendar);
+  const historyGrid = element('div', 'tarot-history-grid');
+  historyGrid.append(calendarPanel, records);
+  archive.append(element('h2', null, '抽牌日历与历史'), historyStatus, historyGrid);
   if (!options.close) root.append(archive);
 
   let current: Table | undefined;
@@ -165,7 +175,9 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     root.dataset.cardBack = next.cardBack;
     for (const [key, input] of selectors) input.value = next[key];
     if (changed) {
-      for (const image of results.querySelectorAll<HTMLImageElement>('img[data-card-id]')) void loadFace(image);
+      for (const image of root.querySelectorAll<HTMLImageElement>('img[data-card-id]')) {
+        if (!image.closest('details:not([open])')) void loadFace(image);
+      }
     }
   }
 
@@ -240,6 +252,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
         if (result.state === 'finished') {
           readingStatus.textContent = count ? '' : '这轮没有收到桌宠的解牌文字。';
           stopReading?.();
+          if (!options.close) void loadHistory();
         } else if (count) readingStatus.textContent = '桌宠正在解牌…';
       } catch {
         if (!signal.aborted && current?.token === token) readingStatus.textContent = '暂时无法同步解牌，正在重试…';
@@ -253,55 +266,112 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
 
   function showRecords(): void {
     if (!history) return;
+    for (const day of calendar.querySelectorAll<HTMLButtonElement>('[data-date]')) {
+      day.setAttribute('aria-pressed', String(day.dataset.date === selectedDate));
+    }
     const entries = history.readings.filter((entry) => !selectedDate || selectedDate === entry.date);
-    records.replaceChildren(element('h4', null, selectedDate ?? '本月记录'));
+    const heading = element('div', 'tarot-history-heading');
+    heading.append(element('h3', null, selectedDate ?? '本月记录'), element('span', null, `${entries.length} 条`));
+    records.replaceChildren(heading);
     if (selectedDate) {
       const clear = makeButton('查看整月');
       clear.dataset.clearDate = '';
-      records.append(clear);
+      heading.append(clear);
     }
-    if (!entries.length) records.append(element('p', null, '暂无抽牌记录'));
-    for (const entry of entries) {
-      const item = element('article');
-      item.append(element('strong', null, `${entry.date} · ${SPREADS[entry.spread as SpreadId]?.nameZh ?? entry.spread}`));
-      if (entry.question) item.append(element('p', null, entry.question));
-      const cards = element('ul');
+    if (!entries.length) records.append(element('p', 'tarot-history-empty', selectedDate ? '这一天没有抽牌记录。' : '这个月还没有抽牌记录。'));
+    entries.forEach((entry, index) => {
+      const item = element('details', 'tarot-history-entry');
+      const summary = element('summary');
+      const name = SPREADS[entry.spread as SpreadId]?.nameZh ?? entry.spread;
+      summary.append(element('strong', null, name));
+      const time = entry.createdAt?.slice(11, 16);
+      summary.append(element('small', null, [entry.date, time, `${entry.cards.length} 张`, entry.transcript?.length ? '含解牌原文' : ''].filter(Boolean).join(' · ')));
+      item.append(summary);
+      const content = element('div', 'tarot-history-entry-body');
+      if (entry.question) content.append(element('p', 'tarot-question', entry.question));
+      const cards = element('div', 'tarot-history-cards');
       for (const card of entry.cards) {
-        cards.append(element('li', null, `${card.position.labelZh} · ${cardLabel(card)}`));
+        const figure = element('figure');
+        const img = element('img');
+        img.dataset.cardId = card.cardId;
+        img.dataset.orientation = card.orientation;
+        img.alt = card.nameZh;
+        const caption = element('figcaption');
+        caption.append(element('small', null, card.position.labelZh), element('strong', null, cardLabel(card)));
+        figure.append(img, caption);
+        cards.append(figure);
       }
-      item.append(cards);
+      content.append(cards);
+      if (entry.transcript?.length) {
+        const original = element('div', 'tarot-history-transcript');
+        original.append(element('h4', null, '当时的解牌'));
+        for (const line of entry.transcript) original.append(element('p', null, line));
+        content.append(original);
+      } else {
+        content.append(element('p', 'tarot-history-missing', '这条记录没有保存当时的解牌原文。'));
+      }
+      item.append(content);
       records.append(item);
-    }
+      const loadImages = () => {
+        for (const img of cards.querySelectorAll('img')) void loadFace(img);
+      };
+      if (index === 0) {
+        item.open = true;
+        loadImages();
+      } else item.addEventListener('toggle', () => { if (item.open) loadImages(); });
+    });
   }
 
-  async function loadHistory(): Promise<void> {
+  async function loadHistory(targetMonth = month.value): Promise<void> {
     const request = ++historyRequest;
+    historyStatus.textContent = '正在载入历史…';
     try {
-      const result = await ctx.invoke<History>('history', month.value ? [month.value] : []);
+      const result = await ctx.invoke<History>('history', targetMonth ? [targetMonth] : []);
       if (signal.aborted || request !== historyRequest) return;
       history = result;
       month.value = result.month;
-      calendar.replaceChildren(...['日', '一', '二', '三', '四', '五', '六'].map((day) => element('span', null, day)));
+      if (selectedDate && !selectedDate.startsWith(result.month + '-')) selectedDate = undefined;
+      calendar.replaceChildren(...['日', '一', '二', '三', '四', '五', '六'].map((day) => element('span', 'tarot-calendar-weekday', day)));
       const start = new Date(`${result.month}-01T00:00:00Z`);
       const end = new Date(start);
       end.setUTCMonth(end.getUTCMonth() + 1, 0);
       for (let i = 0; i < start.getUTCDay(); i++) calendar.append(element('span'));
-      const daily = new Map(result.readings.filter((entry) => entry.spread === 'daily').map((entry) => [entry.date, entry.cards[0]]));
+      const counts = new Map<string, number>();
+      const daily = new Map<string, DrawnCard>();
+      for (const entry of result.readings) {
+        counts.set(entry.date, (counts.get(entry.date) ?? 0) + 1);
+        if (entry.spread === 'daily') daily.set(entry.date, entry.cards[0]);
+      }
+      monthStats.textContent = `${counts.size} 天有记录 · ${result.readings.length} 次抽牌`;
       for (let i = 1; i <= end.getUTCDate(); i++) {
         const date = `${result.month}-${String(i).padStart(2, '0')}`;
         const card = daily.get(date);
+        const count = counts.get(date) ?? 0;
         const day = makeButton(String(i));
         day.dataset.date = date;
-        day.setAttribute('aria-label', card ? `${date} ${cardLabel(card)}` : date);
+        day.dataset.hasDraw = String(count > 0);
+        day.setAttribute('aria-label', [date, count ? `${count} 条记录` : '无记录', card ? cardLabel(card) : ''].filter(Boolean).join('，'));
         if (date === result.date) day.setAttribute('aria-current', 'date');
-        if (card) day.append(element('span', null, cardLabel(card)));
+        if (count) day.append(element('span', 'tarot-calendar-count', `${count} 次`));
+        if (card) day.append(element('span', 'tarot-calendar-card', card.nameZh));
         calendar.append(day);
       }
       historyStatus.textContent = '';
       showRecords();
     } catch {
-      if (!signal.aborted && request === historyRequest) historyStatus.textContent = '读取历史失败，请重新选择月份。';
+      if (!signal.aborted && request === historyRequest) {
+        month.value = history?.month ?? '';
+        historyStatus.textContent = '读取历史失败，可以点击「刷新」重试。';
+      }
     }
+  }
+
+  function shiftMonth(offset: number): void {
+    if (!history) return;
+    const target = new Date(history.month + '-01T00:00:00Z');
+    target.setUTCMonth(target.getUTCMonth() + offset);
+    selectedDate = undefined;
+    void loadHistory(target.toISOString().slice(0, 7));
   }
 
   function setBusy(value: boolean): void {
@@ -447,6 +517,13 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     if (!signal.aborted) setBusy(false);
   }, { signal });
 
+  previous.addEventListener('click', () => shiftMonth(-1), { signal });
+  nextMonth.addEventListener('click', () => shiftMonth(1), { signal });
+  today.addEventListener('click', () => {
+    selectedDate = history?.date;
+    void loadHistory('');
+  }, { signal });
+  refresh.addEventListener('click', () => { void loadHistory(); }, { signal });
   month.addEventListener('change', () => {
     selectedDate = undefined;
     void loadHistory();
@@ -454,7 +531,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   calendar.addEventListener('click', (event) => {
     const date = (event.target as Element).closest('button')?.dataset.date;
     if (!date) return;
-    selectedDate = date;
+    selectedDate = selectedDate === date ? undefined : date;
     showRecords();
   }, { signal });
   records.addEventListener('click', (event) => {

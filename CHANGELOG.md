@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.15
+
+- Rebuild the draw calendar and archive with card images and stored spoken readings.
+- Query tarot history by calendar days or spread alongside date and record count.
+
 ## 0.3.14
 
 - Offer separate saved background, card-back, and card-art options, including the 1909 archival deck.

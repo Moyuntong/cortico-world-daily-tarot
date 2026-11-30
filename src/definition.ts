@@ -34,8 +34,8 @@ export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
         en: 'Opens the local interactive tarot table, with a browser fallback.',
       },
       tarot_history: {
-        zh: '按抽牌日期或最近条数查看本地记录。',
-        en: 'Reads local tarot history by date or recent count.',
+        zh: '按日期、最近天数或条数查询牌阵和当时的解牌存档。',
+        en: 'Reads saved spreads and spoken readings by date, number of days, or record count.',
       },
       tarot_card_info: {
         zh: '按牌 ID 或中英文牌名按需查询某张韦特塔罗的经典画面意象与正逆位精简释义。',

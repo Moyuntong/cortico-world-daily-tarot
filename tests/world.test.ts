@@ -291,6 +291,14 @@ it('shows the spoken text verbatim only for the turn that receives the completed
     expect(await call('transcript', [token])).toEqual({
       state: 'finished', lines: ['过去：先看第一张。', '现在有两个选择。\n慢慢来。'],
     });
+    const reopened = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
+    const entries = await reopened.webUi!().invoke!('tarot-table', 'history', []);
+    expect(entries).toMatchObject({ readings: [{ transcript: ['过去：先看第一张。', '现在有两个选择。\n慢慢来。'] }] });
+    const history = reopened.tools().find((tool) => tool.name === 'tarot_history')!;
+    const reply = await history.handler({ days: 5 }, {} as ToolCallContext);
+    expect(reply).toContain('当时的解牌原文');
+    expect(reply).toContain('过去：先看第一张。');
+    expect(reply).not.toContain('下一轮聊天的答复');
   } finally {
     await world.stop();
   }
@@ -349,4 +357,28 @@ it('persists only validated appearance fields and serves distinct artwork for ea
   const roses = await invoke('tarot-table', 'card-image', ['major-00', 'roses-lilies']);
   expect(roses).toMatchObject({ $binary: { mime: 'image/jpeg', base64: expect.stringMatching(/^\/9j\//) } });
   expect(roses).not.toEqual(classic);
+});
+
+it('queries calendar days including today, with an optional daily-only filter', async () => {
+  vi.useFakeTimers();
+  try {
+    const world = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
+    const tools = world.tools();
+    const draw = tools.find((tool) => tool.name === 'tarot_draw')!;
+    const history = tools.find((tool) => tool.name === 'tarot_history')!;
+    const call = {} as ToolCallContext;
+    for (const day of [2, 3, 7]) {
+      vi.setSystemTime(new Date(`2026-12-0${day}T12:00:00Z`));
+      await draw.handler({ spread: 'daily' }, call);
+      await draw.handler({ spread: 'timeline' }, call);
+    }
+    const result = await history.handler({ days: 5, spread: 'daily' }, call) as string;
+    expect(result).toContain('2026-12-03 至 2026-12-07');
+    expect(result).toContain('日期: 2026-12-03');
+    expect(result).not.toContain('2026-12-02');
+    expect(result).not.toContain('时间流');
+    expect(result).toContain('没有保存当时的解牌原文');
+  } finally {
+    vi.useRealTimers();
+  }
 });

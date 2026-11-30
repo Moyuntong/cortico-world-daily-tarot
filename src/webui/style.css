@@ -337,3 +337,55 @@ body.tarot-overlay { background: transparent; margin: 0; }
   background: repeating-linear-gradient(48deg, transparent 0 7px, #d3a75285 8px 9px, transparent 10px 16px),
               repeating-linear-gradient(-48deg, #4b2625 0 7px, #916344 8px 9px, #4b2625 10px 16px);
 }
+
+.tarot-history-grid { display: grid; gap: 1.2rem; align-items: start; }
+@media (min-width: 900px) {
+  .tarot-history-grid { grid-template-columns: minmax(18rem, .85fr) minmax(0, 1.15fr); }
+}
+.tarot-history-calendar-panel,
+.tarot-history-entry {
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent);
+  background: var(--panel);
+  border-radius: .7rem;
+  padding: .75rem;
+}
+.tarot-history-nav { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.tarot-history-nav input { min-width: 0; max-width: 100%; font: inherit; border-radius: .4rem; }
+.tarot-history-stats { color: var(--muted); font-size: .86rem; }
+.tarot-calendar-weekday { color: var(--muted); font-size: .85rem; }
+.daily-tarot-calendar button[data-date] {
+  min-height: 3.25rem;
+  line-height: 1.2;
+  border-color: color-mix(in srgb, var(--gold) 30%, transparent);
+  background: transparent;
+}
+.daily-tarot-calendar button[data-has-draw="true"] { background: var(--pill); }
+.daily-tarot-calendar button[aria-pressed="true"] { outline: 2px solid var(--gold); }
+.daily-tarot-calendar button .tarot-calendar-count { color: var(--gold); margin-top: .15rem; }
+.daily-tarot-calendar button .tarot-calendar-card { font-size: .68rem; color: var(--muted); }
+.tarot-history-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-bottom: .65rem; }
+.tarot-history-heading h3, .tarot-history-transcript h4 { color: inherit; margin: 0; font-size: 1.05rem; }
+.tarot-history-heading span, .tarot-history-missing, .tarot-history-empty { color: var(--muted); }
+.tarot-history-entry + .tarot-history-entry { margin-top: .6rem; }
+.tarot-history-entry summary { cursor: pointer; }
+.tarot-history-entry summary small { margin-inline-start: .55rem; color: var(--muted); }
+.tarot-history-entry-body { margin-top: .65rem; }
+.tarot-history-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.8rem, 1fr)); gap: .55rem; }
+.tarot-history-cards figure { margin: 0; min-width: 0; text-align: center; }
+.tarot-history-cards img {
+  display: block;
+  width: 100%;
+  max-width: 5.5rem;
+  aspect-ratio: .62;
+  object-fit: contain;
+  margin-inline: auto;
+  border-radius: .35rem;
+  background: var(--pill);
+}
+.tarot-history-cards img[data-orientation="reversed"] { transform: rotate(180deg); }
+.tarot-history-cards figcaption { display: grid; gap: .1rem; padding-top: .3rem; }
+.tarot-history-cards small { color: var(--muted); }
+.tarot-history-cards strong { font-size: .85rem; }
+.tarot-history-transcript { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); }
+.tarot-history-transcript p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .55rem 0; }

@@ -39,6 +39,8 @@ interface Reading {
   spread: SpreadId;
   cards: DrawnCard[];
   question?: string;
+  createdAt?: string;
+  transcript?: string[];
 }
 
 interface PersistedState {
@@ -50,6 +52,7 @@ interface ReadingTranscript {
   state: 'waiting' | 'reading' | 'finished';
   lines: string[];
   cursor: number;
+  archiveReading?: Reading;
 }
 
 interface PanelDraw {
@@ -134,13 +137,15 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   },
   {
     name: 'tarot_history',
-    description: 'Read saved tarot readings by draw date (YYYY-MM-DD) or return the latest entries.',
+    description: '回查抽牌结果和当时保存的桌宠解牌原文。问最近五天用 days: 5（含今天的五个塔罗日期）；最近五条才用 limit: 5。',
     tags: ['read'],
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+        days: { type: 'integer', minimum: 1, maximum: 31, description: '最近几个塔罗日期，含当天。与 date 二选一。' },
+        spread: { type: 'string', enum: SPREAD_IDS, description: '可选牌阵过滤；只查每日一抽用 daily。' },
         limit: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
       },
     },
@@ -201,14 +206,31 @@ export class DailyTarotWorld implements World {
     return [this.todayTool(), this.drawTool(), this.cardInfoTool(), {
       ...DAILY_TAROT_TOOL_DECLS[3],
       handler: async (args) => {
-        const { date, limit = 10 } = args;
+        const { date, days, spread } = args;
+        const limit = args.limit ?? (days === undefined && date === undefined ? 10 : 100);
         if ((date !== undefined && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)))
+          || (days !== undefined && (date !== undefined || typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > 31))
+          || (spread !== undefined && !isSpreadId(spread))
           || typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 100) {
-          return { text: '请提供 YYYY-MM-DD 格式的日期或 1–100 的条数。', failed: true };
+          return { text: '请提供有效日期、1–31 天或 1–100 条，日期与天数二选一。', failed: true };
         }
-        const history = this.state.readings.filter((reading) => !date || reading.date === date);
-        const results = date && args.limit === undefined ? history : history.slice(-limit);
-        return results.reverse().map((reading) => this.format(reading)).join('\n\n') || '没有抽牌记录。';
+        const today = this.todayDate();
+        const from = typeof days === 'number'
+          ? new Date(Date.parse(today + 'T00:00:00Z') - (days - 1) * 86_400_000).toISOString().slice(0, 10)
+          : undefined;
+        const history = this.state.readings.filter((reading) => (!date || reading.date === date)
+          && (!from || (reading.date >= from && reading.date <= today))
+          && (!spread || spread === reading.spread));
+        const results = history.slice(-limit).reverse();
+        const parts = [
+          from ? `查询范围：${from} 至 ${today}（含首尾）。` : '',
+          history.length > limit ? `共 ${history.length} 条，返回最近 ${limit} 条。` : '',
+          ...results.map((reading) => `${this.format(reading)}\n${reading.transcript?.length
+            ? '当时的解牌原文：\n' + reading.transcript.join('\n')
+            : '这条记录没有保存当时的解牌原文。'}`),
+          results.length ? '' : '没有抽牌记录。',
+        ];
+        return parts.filter(Boolean).join('\n\n');
       },
     }, {
       ...DAILY_TAROT_TOOL_DECLS[4],
@@ -264,14 +286,42 @@ export class DailyTarotWorld implements World {
       this.onTurnEnded();
       transcript.cursor = this.host?.store.latestCursor() ?? event.cursor;
       transcript.state = 'reading';
+      const reading = this.drafts.get(token)?.reading;
+      if (reading && this.state.readings.includes(reading)) transcript.archiveReading = reading;
       this.activeTranscript = transcript;
     }
   }
 
   onTurnEnded(): void {
     this.captureSpeech();
-    if (this.activeTranscript) this.activeTranscript.state = 'finished';
+    const transcript = this.activeTranscript;
     this.activeTranscript = undefined;
+    if (!transcript) return;
+    transcript.state = 'finished';
+    const reading = transcript.archiveReading;
+    if (!reading || reading.transcript?.length || !transcript.lines.length) return;
+    const index = this.state.readings.indexOf(reading);
+    if (index < 0) return;
+    const readings = [...this.state.readings];
+    readings[index] = { ...reading, transcript: [...transcript.lines] };
+    try {
+      this.saveState({ ...this.state, readings });
+    } catch {
+      this.host?.log.warn('未能保存解牌原文');
+    }
+  }
+
+  private captureToolReading(reading: Reading): void {
+    const host = this.host;
+    if (!host) return;
+    if (this.activeTranscript) {
+      // Two readings inside one turn have no reliable boundary in the spoken output.
+      this.activeTranscript.archiveReading = undefined;
+      return;
+    }
+    this.activeTranscript = {
+      state: 'reading', lines: [], cursor: host.store.latestCursor(), archiveReading: reading,
+    };
   }
 
   private captureSpeech(): void {
@@ -399,12 +449,16 @@ export class DailyTarotWorld implements World {
   }
 
   private saveReading(reading: Reading): void {
-    const next: PersistedState = {
+    reading.createdAt ??= nowIso(this.opts.timezone);
+    this.saveState({
       dailyByDate: reading.spread === 'daily'
         ? { ...this.state.dailyByDate, [reading.date]: reading.cards[0] }
         : this.state.dailyByDate,
       readings: [...this.state.readings, reading],
-    };
+    });
+  }
+
+  private saveState(next: PersistedState): void {
     const file = this.stateFilePath();
     if (file && this.opts.dataDir) {
       mkdirSync(this.opts.dataDir, { recursive: true });
@@ -444,7 +498,10 @@ export class DailyTarotWorld implements World {
       date, spread: 'daily', question,
       cards: existing ? [existing] : drawFromDeck('daily', this.opts.cfg),
     };
-    if (!existing) this.saveReading(reading);
+    if (!existing) {
+      this.saveReading(reading);
+      this.captureToolReading(reading);
+    }
     return this.formatWithReferences(reading, Boolean(existing));
   }
 
@@ -474,7 +531,7 @@ export class DailyTarotWorld implements World {
     if (method === 'history') {
       const date = this.todayDate();
       const month = first ?? date.slice(0, 7);
-      if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw new Error('月份格式无效');
+      if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('月份格式无效');
       const readings = this.state.readings.filter((reading) => reading.date.slice(0, 7) === month);
       return { date, month, readings: readings.reverse() };
     }
@@ -575,6 +632,7 @@ export class DailyTarotWorld implements World {
             date: this.todayDate(), spread, cards: drawFromDeck(spread, this.opts.cfg), question,
           };
           this.saveReading(reading);
+          this.captureToolReading(reading);
           return this.formatWithReferences(reading);
         }
         return {
