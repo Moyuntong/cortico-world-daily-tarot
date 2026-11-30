@@ -370,7 +370,10 @@ export class DailyTarotWorld implements World {
 
   webUi(): WorldWebUiDecl {
     return {
-      panels: [{ id: 'tarot-table', title: '塔罗牌桌', description: READING_NOTICE }],
+      panels: [
+        { id: 'tarot-table', title: '塔罗牌桌', description: READING_NOTICE },
+        { id: 'tarot-guide', title: '使用手册' },
+      ],
       invoke: async (panel, method, args) => {
         if (panel !== 'tarot-table') throw new Error('未知面板');
         return this.invokePanel(method, args);

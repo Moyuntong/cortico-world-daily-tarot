@@ -1,3 +1,4 @@
+import { recommendSpread } from '../spread-recommendation.ts';
 import { APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, type Appearance } from '../appearance.ts';
 import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { DrawnCard } from '../spreads.ts';
@@ -103,6 +104,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   choices.setAttribute('role', 'group');
   choices.setAttribute('aria-label', '选择牌阵');
   let spread = options.spread ?? 'daily';
+  let manualSelection = Boolean(options.spread && options.spread !== 'daily');
   const spreadButtons = SPREAD_IDS.map((id) => {
     const spec = SPREADS[id];
     const choice = makeButton(spec.nameZh);
@@ -120,9 +122,19 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   question.value = options.question ?? '';
   question.placeholder = '例如：最近在两个项目之间犹豫，我想理清自己在意什么。';
   questionLabel.append(question);
+  const suggestion = element('p', 'tarot-spread-suggestion');
+  suggestion.setAttribute('role', 'status');
+  suggestion.hidden = true;
   questionField.append(questionLabel, element('small', null, '可写下背景或此刻的想法。洗牌时使用，随该次新记录保存在本地。'));
   const shuffle = makeButton('洗牌', true);
   shuffle.classList.add('tarot-shuffle');
+  const quickShuffle = makeButton('按当前牌阵洗牌', true);
+  quickShuffle.classList.add('tarot-shuffle');
+  quickShuffle.hidden = true;
+  quickShuffle.addEventListener('click', () => shuffle.click(), { signal });
+  const suggestionRow = element('div', 'tarot-suggestion-row');
+  suggestionRow.append(suggestion, quickShuffle);
+  questionField.append(suggestionRow);
   const retry = makeButton('重试发送解牌请求');
   retry.hidden = true;
   const controls = element('div', 'tarot-controls');
@@ -142,7 +154,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   transcript.setAttribute('aria-label', '桌宠的解牌文字');
   reading.append(element('h3', null, '桌宠解牌'), readingStatus, transcript);
   const notice = element('footer', 'tarot-reading-notice', '塔罗仅供自我观察，不构成指导意见，请勿用于重大决策。');
-  table.append(choices, questionField, controls, status, stage, reading, notice);
+  table.append(questionField, choices, controls, status, stage, reading, notice);
   root.append(table);
   ctx.root.append(root);
 
@@ -206,6 +218,22 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     applyAppearance(updated);
     for (const input of selectors.values()) input.disabled = false;
   });
+
+  function updateRecommendation(): void {
+    const recommended = recommendSpread(question.value);
+    if (!manualSelection && !current) spread = recommended?.spread ?? options.spread ?? 'daily';
+    suggestion.hidden = quickShuffle.hidden = !recommended;
+    suggestion.textContent = recommended
+      ? `推荐「${SPREADS[recommended.spread].nameZh}」。${recommended.reason}${spread !== recommended.spread ? ` 当前选择：${SPREADS[spread].nameZh}。` : ''}`
+      : '';
+    for (const button of spreadButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.spread === spread));
+      button.dataset.recommended = String(button.dataset.spread === recommended?.spread);
+    }
+  }
+
+  question.addEventListener('input', updateRecommendation, { signal });
+  updateRecommendation();
 
   function showSlots(id: SpreadId): void {
     const layout = SPREAD_LAYOUTS[id];
@@ -384,7 +412,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
 
   function setBusy(value: boolean): void {
     busy = value;
-    shuffle.disabled = retry.disabled = question.disabled = value;
+    shuffle.disabled = quickShuffle.disabled = retry.disabled = question.disabled = value;
     for (const choice of spreadButtons) choice.disabled = value;
     for (const button of board.querySelectorAll('button')) {
       button.disabled = value || finished || button.dataset.revealed === 'true';
@@ -449,7 +477,9 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
 
   choices.addEventListener('click', (event) => {
     const selected = (event.target as Element).closest<HTMLButtonElement>('[data-spread]');
-    if (!selected || selected.dataset.spread === spread || busy) return;
+    if (!selected || busy) return;
+    manualSelection = true;
+    if (selected.dataset.spread === spread) return;
     spread = selected.dataset.spread as SpreadId;
     for (const choice of spreadButtons) choice.setAttribute('aria-pressed', String(choice === selected));
     resetReading();
@@ -458,6 +488,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     board.replaceChildren();
     results.replaceChildren();
     status.textContent = '点击洗牌开始。';
+    updateRecommendation();
   }, { signal });
 
   board.addEventListener('click', async (event) => {
@@ -595,4 +626,25 @@ function mount(ctx: WebUiPanelContext): void {
   });
 }
 
-export default { panels: { 'tarot-table': { mount } } } satisfies WebUiClientBundle;
+function mountGuide(ctx: WebUiPanelContext): void {
+  const root = element('div', 'daily-tarot');
+  const guide = element('section', 'tarot-section tarot-guide');
+  guide.append(element('h2', null, '使用手册'));
+  const instructions = [
+    ['呼出箱庭', '在 Coo 聊天里单独发「今日塔罗」「每日占卜」或「塔罗占卜」。也可以说「打开二选一塔罗箱庭，我自己选牌」，或从扩展的「塔罗牌桌」开始。'],
+    ['写问题，选牌阵', '问题可留空。填写后会高亮一个推荐牌阵，并说明理由。你可以用推荐，也可以点选其他牌阵，再点洗牌。'],
+    ['亲手翻牌', '从牌扇里点牌，牌会逐张进入右侧对应位置。翻完会自动滚到成阵或解牌区域。每日一抽当天锁定。'],
+    ['读解牌和回顾', '箱庭会显示 Coo 实际说出的文字，右上角可以关闭。在抽牌日历查看记录，或问 Coo「最近五天我抽了什么，当时怎么解的？」。没有存档原文的旧记录会注明。'],
+  ];
+  const steps = element('ol');
+  for (const [title, body] of instructions) {
+    const item = element('li');
+    item.append(element('strong', null, title), element('p', null, body));
+    steps.append(item);
+  }
+  guide.append(steps, element('p', 'tarot-reading-notice', '塔罗仅供自我观察，不构成指导意见，请勿用于重大决策。'));
+  root.append(guide);
+  ctx.root.append(root);
+}
+
+export default { panels: { 'tarot-table': { mount }, 'tarot-guide': { mount: mountGuide } } } satisfies WebUiClientBundle;
