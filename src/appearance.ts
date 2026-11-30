@@ -10,8 +10,8 @@ export const APPEARANCE_OPTIONS = {
     'gold-lattice': '古金菱格',
   },
   cardFace: {
-    'pamela-a': '1910 · Pamela-A',
-    'roses-lilies': '1909 · 玫瑰与百合',
+    'pamela-a': '1910 年韦特彩印版',
+    'roses-lilies': '1909 年玫瑰与百合版',
   },
 } as const;
 

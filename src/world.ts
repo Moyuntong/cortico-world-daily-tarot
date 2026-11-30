@@ -379,7 +379,7 @@ export class DailyTarotWorld implements World {
       promptDocs: [
         {
           key: 'worlds.daily-tarot.envPrompt',
-          title: 'Daily Tarot · 环境提示词',
+          title: '环境提示词',
           description: '每日塔罗 World 进 system 前缀的那一段。',
           path: ENV_PROMPT_FILE,
           role: 'envPrompt',

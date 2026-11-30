@@ -1,8 +1,8 @@
 {
   "name": "cortico-world-daily-tarot",
-  "version": "0.3.15",
+  "version": "0.3.16",
   "type": "module",
-  "description": "Local Rider-Waite tarot World for self-reflection, with eleven spreads, history, and an interactive card table",
+  "description": "用于自我观察的韦特塔罗扩展，提供十一种牌阵、互动箱庭和抽牌档案",
   "license": "MIT",
   "keywords": [
     "cortico-world",
@@ -17,7 +17,7 @@
   "cortico": {
     "kind": "world",
     "api": 6,
-    "displayName": "Daily Tarot",
+    "displayName": "塔罗占卜-Daily Tarot",
     "tags": [],
     "describe": "describe.json",
     "webUiClient": "dist/webui.js",

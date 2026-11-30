@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.16
+
+- 中文化配置选项和项目显示名，精简环境提示词。
+
 ## 0.3.15
 
 - Rebuild the draw calendar and archive with card images and stored spoken readings.

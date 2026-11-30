@@ -1,10 +1,11 @@
 import { describeTools, type WorldDefinition } from 'cortico/world.ts';
-import { DAILY_TAROT_DEFAULTS, type DailyTarotConfigSection } from './config.ts';
+import { DAILY_TAROT_DEFAULTS, TAROT_DISPLAY_NAME, tarotConfigOptions, type DailyTarotConfigSection } from './config.ts';
 import { DAILY_TAROT_TOOL_DECLS, DailyTarotWorld, READING_COMPLETED, TABLE_OPENED } from './world.ts';
 
 export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
   id: 'daily-tarot',
-  label: 'Daily Tarot',
+  label: TAROT_DISPLAY_NAME,
+  configOptions: tarotConfigOptions,
   defaults: () => ({ ...DAILY_TAROT_DEFAULTS }),
   // `ctx.cfg` 是 `worlds.daily-tarot` 的活引用：热改的键现读即生效。
   create: (ctx) =>
