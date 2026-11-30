@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.8
+
+- Keep the overlay close button visible while scrolling the reading.
+
 ## 0.3.7
 
 - Place a short purpose notice inside the lower-right corner of the tarot table.

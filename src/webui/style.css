@@ -177,3 +177,11 @@ body.tarot-overlay { background: transparent; margin: 0; }
   line-height: 1.45;
   text-align: end;
 }
+
+.tarot-overlay .tarot-header { padding-inline-end: 4.5rem; }
+.tarot-overlay .daily-tarot .tarot-close {
+  position: fixed;
+  z-index: 4;
+  inset-block-start: calc(14px + clamp(.8rem, 2.5vw, 1.6rem));
+  inset-inline-end: calc(14px + clamp(.8rem, 2.5vw, 1.6rem));
+}

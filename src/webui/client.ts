@@ -58,6 +58,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   header.append(element('h2', null, '塔罗箱庭'));
   if (options.close) {
     const close = makeButton('关闭');
+    close.classList.add('tarot-close');
     close.addEventListener('click', options.close, { signal });
     header.append(close);
   }
