@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9
+
+- Attach card imagery, position guidance, and orientation-specific references to readings.
+
 ## 0.3.8
 
 - Keep the overlay close button visible while scrolling the reading.

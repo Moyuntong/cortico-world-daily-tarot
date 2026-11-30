@@ -185,6 +185,11 @@ it('牌桌按所选牌位翻牌，保存一次，并并发发送一次解牌事�
   expect(host.events).toHaveLength(1);
   expect(host.events[0]).toMatchObject({ type: 'daily-tarot.reading-completed' });
   expect(host.pushOpts[0]).toEqual({ trigger: 'flush' });
+  expect(host.events[0].text.match(/逆位参考：/g)).toHaveLength(4);
+  for (const id of ids) {
+    expect(host.events[0].text).toContain(CARD_MEANINGS[id].imagery);
+    expect(host.events[0].text).toContain(CARD_MEANINGS[id].reversed);
+  }
   const restarted = DAILY_TAROT.create(ctx);
   const history = await restarted.webUi!().invoke!(panel, 'history', []) as { readings: unknown[] };
   expect(history.readings).toHaveLength(1);

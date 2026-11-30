@@ -419,6 +419,21 @@ export class DailyTarotWorld implements World {
     });
   }
 
+  private formatWithReferences(reading: Reading, alreadyDrawn = false): string {
+    const references = reading.cards.flatMap((card, index) => {
+      const meaning = CARD_MEANINGS[card.cardId];
+      if (!meaning) return [];
+      const orientation = card.orientation === 'reversed' ? '逆位' : '正位';
+      return [
+        `- ${card.position.labelZh} · ${card.nameZh}（${orientation}）：${describePosition(reading.spread, index)}`,
+        `  韦特画面：${meaning.imagery} 关键符号：${meaning.symbolism.join('、')}。`,
+        `  元素：${meaning.element}。数字／阶位：${meaning.numerology}。`,
+        `  ${orientation}参考：${meaning[card.orientation]}`,
+      ];
+    });
+    return [this.format(reading, alreadyDrawn), ...(references.length ? ['', '本地韦特牌义参考', ...references] : [])].join('\n');
+  }
+
   private resolveDailyDraw(question?: string): string {
     const date = this.todayDate();
     const existing = this.state.dailyByDate[date];
@@ -427,7 +442,7 @@ export class DailyTarotWorld implements World {
       cards: existing ? [existing] : drawFromDeck('daily', this.opts.cfg),
     };
     if (!existing) this.saveReading(reading);
-    return this.format(reading, Boolean(existing));
+    return this.formatWithReferences(reading, Boolean(existing));
   }
 
   private theme(): string {
@@ -506,7 +521,7 @@ export class DailyTarotWorld implements World {
         type: READING_COMPLETED,
         ts: nowIso(this.opts.timezone),
         source: this.id,
-        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。\n${READING_NOTICE}\n${this.format(draft.reading)}`,
+        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。\n${READING_NOTICE}\n${this.formatWithReferences(draft.reading)}`,
         meta: { tableToken: first },
       }, { trigger: 'flush' }).catch((error) => {
         draft.delivery = undefined;
@@ -543,7 +558,7 @@ export class DailyTarotWorld implements World {
             date: this.todayDate(), spread, cards: drawFromDeck(spread, this.opts.cfg), question,
           };
           this.saveReading(reading);
-          return this.format(reading);
+          return this.formatWithReferences(reading);
         }
         return {
           text: `不支持的牌阵 "${String(spread ?? '')}"，可用牌阵：${SPREAD_IDS.join('、')}。`,
