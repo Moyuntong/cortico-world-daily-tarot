@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- Open the daily table from short standalone chat phrases such as 今日塔罗 and 塔罗占卜.
+
 ## 0.3.4
 
 - Keep the table open after revealing and show the desktop pet’s actual spoken reading below the arranged cards.

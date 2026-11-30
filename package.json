@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-daily-tarot",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "description": "Local Rider-Waite tarot World for Cortico with six spreads, history and an interactive card table",
   "license": "MIT",

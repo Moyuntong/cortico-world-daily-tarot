@@ -22,6 +22,7 @@ interface DailyLockRecord {
 
 export const TABLE_OPENED = 'daily-tarot.table-opened';
 
+const QUICK_OPEN_COMMAND = /^(?:塔罗占卜|今日塔罗|今天的塔罗|每日塔罗|每日一抽|抽塔罗|抽张塔罗)[。！!？?\s」”]*$/u;
 const LOCAL_OPEN_COMMAND = /^(?:请|麻烦)?(?:帮我)?(?:直接)?(?:打开|开启|唤起)(?:一下)?\s*(每日一抽|单张|时间流|二选一|身心灵|关系洞察|事业|学业)\s*(?:塔罗)?(?:箱庭|牌桌)[，,。！!\s]*(?:我(?:想|要)?(?:自己|亲自)(?:选牌|抽牌|翻牌))?[。！!\s」”]*$/u;
 const COMMAND_SPREADS: Record<string, SpreadId> = {
   每日一抽: 'daily', 单张: 'daily', 时间流: 'timeline', 二选一: 'choice',
@@ -298,9 +299,10 @@ export class DailyTarotWorld implements World {
       && (entry.meta?.via === 'chat' || entry.meta?.via === 'bubble')
       && entry.contextDelivery !== 'archive-only');
     const text = event?.meta?.text;
-    const spreadName = typeof text === 'string' ? LOCAL_OPEN_COMMAND.exec(text.trim())?.[1] : undefined;
-    if (!event || !spreadName || !(Math.abs(Date.now() - Date.parse(event.ts)) <= 30_000)) return;
-    const spread = COMMAND_SPREADS[spreadName];
+    const command = typeof text === 'string' ? text.trim() : '';
+    const spreadName = LOCAL_OPEN_COMMAND.exec(command)?.[1];
+    const spread = QUICK_OPEN_COMMAND.test(command) ? 'daily' : spreadName && COMMAND_SPREADS[spreadName];
+    if (!event || !spread || !(Math.abs(Date.now() - Date.parse(event.ts)) <= 30_000)) return;
     const result = this.openTable(spread);
     this.commandOpen = { spread, at: Date.now(), result };
     const outcome = await result;
