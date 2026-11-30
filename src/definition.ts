@@ -1,6 +1,6 @@
 import { describeTools, type WorldDefinition } from 'cortico/world.ts';
 import { DAILY_TAROT_DEFAULTS, type DailyTarotConfigSection } from './config.ts';
-import { DAILY_TAROT_TOOL_DECLS, DailyTarotWorld, READING_COMPLETED } from './world.ts';
+import { DAILY_TAROT_TOOL_DECLS, DailyTarotWorld, READING_COMPLETED, TABLE_OPENED } from './world.ts';
 
 export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
   id: 'daily-tarot',
@@ -42,6 +42,10 @@ export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
       },
     }),
     events: [{
+      type: TABLE_OPENED,
+      description: { zh: '本机文字开桌指令的执行结果。', en: 'Result of opening the table from a local typed command.' },
+      trigger: 'preempt',
+    }, {
       type: READING_COMPLETED,
       description: {
         zh: '操作者在牌桌翻完牌阵，请在主聊天解牌。',

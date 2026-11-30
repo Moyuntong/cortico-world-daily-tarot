@@ -8,6 +8,8 @@ import { DAILY_TAROT } from '../src/definition.ts';
 import { MAJOR_ARCANA, MINOR_ARCANA, TAROT_DECK } from '../src/deck.ts';
 import { CARD_MEANINGS } from '../src/meanings.ts';
 import { FakeHost } from './helpers/fake-host.ts';
+import { TarotOverlay } from "../src/overlay.ts";
+
 
 let scratchDir: string;
 beforeEach(() => {
@@ -204,4 +206,42 @@ it('lists every spread and exposes structured card reference data', async () => 
   }
   const image = await world.webUi!().invoke!('tarot-table', 'card-image', ['major-00']);
   expect(image).toMatchObject({ $binary: { mime: 'image/jpeg', base64: expect.stringMatching(/^\/9j\//) } });
+});
+
+it('opens a named table from fresh local typed chat even when the model skips the tool', async () => {
+  const world = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
+  const host = new FakeHost();
+  let cursor = 10;
+  let message = '打开二选一塔罗箱庭，我自己选牌';
+  host.store.latestCursor = () => cursor;
+  host.store.range = () => [{
+    cursor, type: 'desktop-pet.message', source: 'desktop-pet', origin: 'external',
+    ts: new Date().toISOString(), text: message, senderKey: 'desktop-pet.chat',
+    meta: { via: 'chat', text: message },
+  }];
+  const open = vi.spyOn(TarotOverlay.prototype, 'open').mockResolvedValue({ url: 'http://127.0.0.1/', mode: 'overlay' });
+  try {
+    await world.start(host);
+    world.onRunPhase?.({ state: 'delivering', running: [], enteredAt: new Date().toISOString() });
+    await Promise.resolve();
+    expect(open).not.toHaveBeenCalled();
+    cursor++;
+    message = '不要打开二选一塔罗箱庭';
+    world.onRunPhase?.({ state: 'delivering', running: [], enteredAt: new Date().toISOString() });
+    await Promise.resolve();
+    expect(open).not.toHaveBeenCalled();
+    cursor++;
+    message = '打开二选一塔罗箱庭，我自己选牌';
+    world.onRunPhase?.({ state: 'delivering', running: [], enteredAt: new Date().toISOString() });
+    world.onRunPhase?.({ state: 'delivering', running: [], enteredAt: new Date().toISOString() });
+    await vi.waitFor(() => expect(host.events).toHaveLength(1));
+    expect(open).toHaveBeenCalledWith('choice', undefined);
+    expect(host.events[0].type).toBe('daily-tarot.table-opened');
+    const tool = world.tools().find((entry) => entry.name === 'tarot_open_table')!;
+    await tool.handler({ spread: 'choice' }, {} as ToolCallContext);
+    expect(open).toHaveBeenCalledTimes(1);
+  } finally {
+    open.mockRestore();
+    await world.stop();
+  }
 });

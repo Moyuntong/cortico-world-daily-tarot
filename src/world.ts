@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ToolDef, World, WorldHost, WorldWebUiDecl } from 'cortico/core/types.ts';
+import type { RunPhase, ToolDef, World, WorldHost, WorldWebUiDecl } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';
 import { DAILY_TAROT_CONFIG_GROUP, type DailyTarotConfigSection } from './config.ts';
 import { findTarotCard, type TarotCard } from './deck.ts';
@@ -19,6 +19,14 @@ interface DailyLockRecord {
   date: string;
   card: DrawnCard;
 }
+
+export const TABLE_OPENED = 'daily-tarot.table-opened';
+
+const LOCAL_OPEN_COMMAND = /^(?:请|麻烦)?(?:帮我)?(?:直接)?(?:打开|开启|唤起)(?:一下)?\s*(每日一抽|单张|时间流|二选一|身心灵|关系洞察|事业|学业)\s*(?:塔罗)?(?:箱庭|牌桌)[，,。！!\s]*(?:我(?:想|要)?(?:自己|亲自)(?:选牌|抽牌|翻牌))?[。！!\s」”]*$/u;
+const COMMAND_SPREADS: Record<string, SpreadId> = {
+  每日一抽: 'daily', 单张: 'daily', 时间流: 'timeline', 二选一: 'choice',
+  身心灵: 'mind_body_spirit', 关系洞察: 'relationship', 事业: 'career', 学业: 'career',
+};
 
 export const READING_COMPLETED = 'daily-tarot.reading-completed';
 
@@ -152,6 +160,8 @@ export class DailyTarotWorld implements World {
   private state: PersistedState;
   private host?: WorldHost;
   private overlay?: TarotOverlay;
+  private localChatCursor = 0;
+  private commandOpen?: { spread: SpreadId; at: number; result: ReturnType<DailyTarotWorld['openTable']> };
   private readonly drafts = new Map<string, PanelDraw>();
 
   constructor(private readonly opts: DailyTarotWorldOptions) {
@@ -199,18 +209,57 @@ export class DailyTarotWorld implements World {
       ...DAILY_TAROT_TOOL_DECLS[5],
       handler: async ({ spread, question }) => {
         if (!isSpreadId(spread)) return { text: '请先选择有效牌阵。', failed: true };
-        if (!this.overlay) return { text: '箱庭未就绪，可使用 WebUI 牌桌。', failed: true };
-        try {
-          const topic = typeof question === 'string' ? question.trim().slice(0, 1000) : undefined;
-          const { url, mode } = await this.overlay.open(spread, topic);
-          if (mode === 'overlay') return '塔罗箱庭已打开，等待操作者选牌。';
-          const status = mode === 'browser' ? '已尝试打开系统浏览器' : '请手动打开牌桌';
-          return `${status}：${url}（本机链接，30 分钟内有效）`;
-        } catch {
-          return { text: '无法启动箱庭服务，可使用 WebUI 牌桌。', failed: true };
-        }
+        const recent = this.commandOpen;
+        if (recent?.spread === spread && !question && Date.now() - recent.at < 20_000) return recent.result;
+        return this.openTable(spread, typeof question === 'string' ? question.trim().slice(0, 1000) : undefined);
       },
     }];
+  }
+
+  private async openTable(spread: SpreadId, question?: string): Promise<string | { text: string; failed: true }> {
+    if (!this.overlay) return { text: '箱庭未就绪，可使用 WebUI 牌桌。', failed: true };
+    try {
+      const { url, mode } = await this.overlay.open(spread, question);
+      if (mode === 'overlay') return '塔罗箱庭已打开，等待操作者选牌。';
+      const status = mode === 'browser' ? '已尝试打开系统浏览器' : '请手动打开牌桌';
+      return `${status}：${url}（本机链接，30 分钟内有效）`;
+    } catch {
+      return { text: '无法启动箱庭服务，可使用 WebUI 牌桌。', failed: true };
+    }
+  }
+
+  onRunPhase(phase: RunPhase): void {
+    const host = this.host;
+    if (phase.state !== 'delivering' || !host) return;
+    // The host calls this hook on its main loop stack. Read and open off that stack.
+    queueMicrotask(() => {
+      if (this.host !== host) return;
+      void this.handleLocalOpenCommand(host).catch(() => host.log.warn('本机箱庭指令处理失败'));
+    });
+  }
+
+  private async handleLocalOpenCommand(host: WorldHost): Promise<void> {
+    const latest = host.store.latestCursor();
+    if (latest <= this.localChatCursor) return;
+    const events = host.store.range({ source: 'desktop-pet', fromCursor: this.localChatCursor + 1, toCursor: latest, limit: 80 });
+    this.localChatCursor = latest;
+    const event = [...events].reverse().find((entry) => entry.type === 'desktop-pet.message'
+      && (entry.senderKey === 'desktop-pet.chat' || entry.senderKey === 'desktop-pet.text')
+      && (entry.meta?.via === 'chat' || entry.meta?.via === 'bubble')
+      && entry.contextDelivery !== 'archive-only');
+    const text = event?.meta?.text;
+    const spreadName = typeof text === 'string' ? LOCAL_OPEN_COMMAND.exec(text.trim())?.[1] : undefined;
+    if (!event || !spreadName || !(Math.abs(Date.now() - Date.parse(event.ts)) <= 30_000)) return;
+    const spread = COMMAND_SPREADS[spreadName];
+    const result = this.openTable(spread);
+    this.commandOpen = { spread, at: Date.now(), result };
+    const outcome = await result;
+    if (this.host !== host) return;
+    await host.pushEvent({
+      type: TABLE_OPENED, source: this.id, ts: nowIso(this.opts.timezone),
+      text: `本机已处理操作者的「${SPREADS[spread].nameZh}」开桌指令。实际结果：${typeof outcome === 'string' ? outcome : outcome.text}。根据这个结果回复操作者。`,
+      meta: { requestCursor: event.cursor },
+    }, { trigger: 'preempt' });
   }
 
   webUi(): WorldWebUiDecl {
@@ -242,6 +291,7 @@ export class DailyTarotWorld implements World {
 
   async start(host: WorldHost): Promise<void> {
     this.host = host;
+    this.localChatCursor = host.store.latestCursor();
     this.overlay = new TarotOverlay(
       (method, args) => this.invokePanel(method, args, true),
       () => this.theme(),
@@ -250,6 +300,7 @@ export class DailyTarotWorld implements World {
 
   async stop(): Promise<void> {
     this.host = undefined;
+    this.commandOpen = undefined;
     await this.overlay?.close();
     this.overlay = undefined;
     this.drafts.clear();

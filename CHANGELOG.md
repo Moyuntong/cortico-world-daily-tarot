@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Handle explicit local typed commands to open a named tarot table, independent of model tool selection.
+
 ## 0.3.2
 
 - Classify opening the tarot table as a local action and clarify when chat should invoke it.
