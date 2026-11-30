@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.10
+
+- Standardize spoken readings and require observable framing for third-party positions.
+
 ## 0.3.9
 
 - Attach card imagery, position guidance, and orientation-specific references to readings.

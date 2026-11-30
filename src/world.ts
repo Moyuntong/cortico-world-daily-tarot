@@ -521,7 +521,7 @@ export class DailyTarotWorld implements World {
         type: READING_COMPLETED,
         ts: nowIso(this.opts.timezone),
         source: this.id,
-        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。\n${READING_NOTICE}\n${this.formatWithReferences(draft.reading)}`,
+        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。按「逐牌：画面与牌位 → 整副牌的联系（多张牌）→ 一个反思问题」输出；对方视角只谈可观察的互动，未来只谈条件情景。\n${READING_NOTICE}\n${this.formatWithReferences(draft.reading)}`,
         meta: { tableToken: first },
       }, { trigger: 'flush' }).catch((error) => {
         draft.delivery = undefined;

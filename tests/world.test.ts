@@ -185,6 +185,7 @@ it('牌桌按所选牌位翻牌，保存一次，并并发发送一次解牌事�
   expect(host.events).toHaveLength(1);
   expect(host.events[0]).toMatchObject({ type: 'daily-tarot.reading-completed' });
   expect(host.pushOpts[0]).toEqual({ trigger: 'flush' });
+  expect(host.events[0].text).toContain('对方视角只谈可观察的互动');
   expect(host.events[0].text.match(/逆位参考：/g)).toHaveLength(4);
   for (const id of ids) {
     expect(host.events[0].text).toContain(CARD_MEANINGS[id].imagery);
@@ -201,7 +202,7 @@ it('lists every spread and exposes structured card reference data', async () => 
   const call = {} as ToolCallContext;
   const list = await tools.find((tool) => tool.name === 'tarot_list_spreads')!.handler({}, call);
   expect(list).toContain('关系洞察（relationship，4 张）');
-  expect(list).toContain('对方视角：从互动迹象推想');
+  expect(list).toContain('对方视角：从提问者角度观察');
   for (const card of TAROT_DECK) {
     expect(CARD_MEANINGS[card.id]).toMatchObject({
       element: expect.any(String),
