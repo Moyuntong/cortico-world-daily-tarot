@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Ship a universal macOS helper to open the native overlay without compiling during the first draw.
+
 ## 0.3.0
 
 - Add an independent macOS tarot overlay, local browser fallback, and shared WebUI card table.

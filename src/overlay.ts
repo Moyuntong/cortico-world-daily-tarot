@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, readFile, mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -122,7 +123,7 @@ export class TarotOverlay {
     const url = await this.createLink(spread, question);
 
     if (process.platform === 'darwin') {
-      const binary = await (this.native ??= this.compileNative());
+      const binary = await (this.native ??= this.prepareNative());
       if (binary && !this.stopped) {
         const previous = this.nativeWindow;
         const helper = this.launch(binary, [url]);
@@ -252,6 +253,16 @@ export class TarotOverlay {
         });
       }
     });
+  }
+
+  private async prepareNative(): Promise<string | undefined> {
+    const packaged = join(ROOT, 'overlay', 'tarot-overlay-macos');
+    try {
+      await access(packaged, constants.X_OK);
+      return packaged;
+    } catch {
+      return this.compileNative();
+    }
   }
 
   private async compileNative(): Promise<string | undefined> {
