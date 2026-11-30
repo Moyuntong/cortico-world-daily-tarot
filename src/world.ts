@@ -133,8 +133,8 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   },
   {
     name: 'tarot_open_table',
-    description: 'Open a local interactive tarot table for the operator to choose their own cards. Does not draw any cards.',
-    tags: ['write'],
+    description: '打开本机塔罗箱庭或浏览器牌桌。用户说「打开箱庭」「开桌」「我自己选牌」时调用。二选一用 choice。调用只打开选牌界面，等用户亲手翻牌。',
+    tags: ['act'],
     parameters: {
       type: 'object',
       additionalProperties: false,

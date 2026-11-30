@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Classify opening the tarot table as a local action and clarify when chat should invoke it.
+
 ## 0.3.1
 
 - Ship a universal macOS helper to open the native overlay without compiling during the first draw.
