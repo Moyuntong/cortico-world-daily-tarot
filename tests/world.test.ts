@@ -240,7 +240,7 @@ it('opens a named table from fresh local typed chat even when the model skips th
     const tool = world.tools().find((entry) => entry.name === 'tarot_open_table')!;
     await tool.handler({ spread: 'choice' }, {} as ToolCallContext);
     expect(open).toHaveBeenCalledTimes(1);
-    for (const [index, phrase] of ['塔罗占卜', '今日塔罗！'].entries()) {
+    for (const [index, phrase] of ['塔罗占卜', '每日占卜', '今日塔罗！'].entries()) {
       cursor++;
       message = phrase;
       world.onRunPhase?.({ state: 'delivering', running: [], enteredAt: new Date().toISOString() });

@@ -23,7 +23,7 @@ interface DailyLockRecord {
 
 export const TABLE_OPENED = 'daily-tarot.table-opened';
 
-const QUICK_OPEN_COMMAND = /^(?:塔罗占卜|今日塔罗|今天的塔罗|每日塔罗|每日一抽|抽塔罗|抽张塔罗)[。！!？?\s」”]*$/u;
+const QUICK_OPEN_COMMAND = /^(?:塔罗占卜|每日占卜|今日塔罗|今天的塔罗|每日塔罗|每日一抽|抽塔罗|抽张塔罗)[。！!？?\s」”]*$/u;
 const LOCAL_OPEN_COMMAND = /^(?:请|麻烦)?(?:帮我)?(?:直接)?(?:打开|开启|唤起)(?:一下)?\s*(每日一抽|单张|时间流|二选一|身心灵|关系洞察|事业|学业)\s*(?:塔罗)?(?:箱庭|牌桌)[，,。！!\s]*(?:我(?:想|要)?(?:自己|亲自)(?:选牌|抽牌|翻牌))?[。！!\s」”]*$/u;
 const COMMAND_SPREADS: Record<string, SpreadId> = {
   每日一抽: 'daily', 单张: 'daily', 时间流: 'timeline', 二选一: 'choice',
