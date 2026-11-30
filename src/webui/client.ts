@@ -126,6 +126,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     const layout = SPREAD_LAYOUTS[id];
     results.style.setProperty('--layout-columns', String(Math.max(...layout.map(([x]) => x)) + 2));
     results.dataset.spread = id;
+    stage.dataset.large = String(layout.length >= 7);
     results.replaceChildren(...SPREADS[id].positions.map((position) => {
       const [x, y] = layout[position.index];
       const slot = element('div', 'tarot-slot');
@@ -275,8 +276,8 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       retry.hidden = true;
       board.replaceChildren();
       showSlots(spread);
-      // Three shallow, overlapping fans keep every one of the 78 positions selectable.
-      const rowSize = 26;
+      // Leave a wider exposed edge on every card when the fan shares the table with a large spread.
+      const rowSize = next.positions.length >= 7 ? 16 : 26;
       for (let start = 0; start < next.size; start += rowSize) {
         const count = Math.min(rowSize, next.size - start);
         const fan = element('div', 'tarot-fan');

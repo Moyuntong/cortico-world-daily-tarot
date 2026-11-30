@@ -230,3 +230,59 @@ body.tarot-overlay { background: transparent; margin: 0; }
 .daily-tarot .tarot-shuffle:not(:disabled):active {
   box-shadow: inset 0 2px 2px #53351940;
 }
+
+.daily-tarot .tarot-stage[data-large="true"] .tarot-fan {
+  --card-width: clamp(2.7rem, 11cqi, 5.25rem);
+  height: clamp(5.25rem, 17cqi, 8.5rem);
+}
+.daily-tarot .tarot-stage[data-large="true"] .tarot-slot-outline {
+  aspect-ratio: auto;
+  height: var(--large-card-height);
+}
+.daily-tarot .tarot-stage[data-large="true"] .tarot-flip-scene {
+  width: 100%;
+  max-width: calc(var(--large-card-height) * .62);
+  margin-inline: auto;
+}
+.daily-tarot .tarot-stage[data-large="true"] .tarot-slot {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 2.5rem;
+}
+.daily-tarot .tarot-stage[data-large="true"] .tarot-result {
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-rows: var(--large-card-height) 2.5rem;
+}
+.daily-tarot .tarot-stage[data-large="true"] figcaption {
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: center;
+  gap: .08rem .25rem;
+  line-height: 1.12;
+  font-size: .82rem;
+}
+.daily-tarot .tarot-stage[data-large="true"] figcaption small {
+  grid-column: 1 / -1;
+}
+.daily-tarot .tarot-stage[data-large="true"] figcaption strong,
+.daily-tarot .tarot-stage[data-large="true"] .tarot-slot-label { overflow-wrap: anywhere; }
+.daily-tarot .tarot-stage[data-large="true"] .tarot-orientation {
+  padding-inline: .22rem;
+  font-size: .69rem;
+  white-space: nowrap;
+}
+.daily-tarot .tarot-stage[data-large="true"] {
+  --large-card-height: clamp(4.5rem, calc((100vh - 20rem) / 4), 9.5rem);
+}
+@media (min-width: 760px) {
+  .daily-tarot .tarot-stage[data-large="true"]:not([data-complete]) {
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  }
+  .tarot-overlay .daily-tarot .tarot-stage[data-large="true"]:not([data-complete]) .tarot-results {
+    width: 100%;
+  }
+}
+
+.daily-tarot .tarot-stage[data-large="true"][data-complete] .tarot-results {
+  width: min(100%, calc(var(--layout-columns) * 3rem));
+}

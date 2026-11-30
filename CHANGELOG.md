@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.13
+
+- Enlarge the native table, improve card selection targets, and fit large spread previews with stable labels.
+
 ## 0.3.12
 
 - Scroll to the card selection area after shuffling and restyle the shuffle button.

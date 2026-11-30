@@ -19,8 +19,13 @@ final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
         view.setValue(false, forKey: "drawsBackground")
-        let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 960, height: 720)
-        let bounds = NSRect(x: 0, y: 0, width: min(960, screen.width), height: min(740, screen.height))
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 960, height: 720)
+        let width = min(1440, visible.width * 0.97)
+        let height = min(1020, visible.height * 0.97)
+        let bounds = NSRect(x: visible.midX - width / 2, y: visible.midY - height / 2,
+                            width: width, height: height)
         let panel = TarotPanel(contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -31,7 +36,6 @@ final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.delegate = self
         panel.contentView = view
-        panel.center()
         window = panel
         view.load(URLRequest(url: url))
     }
