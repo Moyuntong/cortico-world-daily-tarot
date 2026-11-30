@@ -99,7 +99,6 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   }
   customization.append(fields, feedback);
   table.append(header, customization);
-  if (options.question) table.append(element('p', 'tarot-question', options.question));
   const choices = element('div', 'tarot-choices');
   choices.setAttribute('role', 'group');
   choices.setAttribute('aria-label', '选择牌阵');
@@ -113,6 +112,15 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     choices.append(choice);
     return choice;
   });
+  const questionField = element('div', 'tarot-question-field');
+  const questionLabel = element('label', null, '想聊的问题（选填）');
+  const question = element('textarea');
+  question.rows = 2;
+  question.maxLength = 1000;
+  question.value = options.question ?? '';
+  question.placeholder = '例如：最近在两个项目之间犹豫，我想理清自己在意什么。';
+  questionLabel.append(question);
+  questionField.append(questionLabel, element('small', null, '可写下背景或此刻的想法。洗牌时使用，随该次新记录保存在本地。'));
   const shuffle = makeButton('洗牌', true);
   shuffle.classList.add('tarot-shuffle');
   const retry = makeButton('重试发送解牌请求');
@@ -134,7 +142,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   transcript.setAttribute('aria-label', '桌宠的解牌文字');
   reading.append(element('h3', null, '桌宠解牌'), readingStatus, transcript);
   const notice = element('footer', 'tarot-reading-notice', '塔罗仅供自我观察，不构成指导意见，请勿用于重大决策。');
-  table.append(choices, controls, status, stage, reading, notice);
+  table.append(choices, questionField, controls, status, stage, reading, notice);
   root.append(table);
   ctx.root.append(root);
 
@@ -376,7 +384,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
 
   function setBusy(value: boolean): void {
     busy = value;
-    shuffle.disabled = retry.disabled = value;
+    shuffle.disabled = retry.disabled = question.disabled = value;
     for (const choice of spreadButtons) choice.disabled = value;
     for (const button of board.querySelectorAll('button')) {
       button.disabled = value || finished || button.dataset.revealed === 'true';
@@ -402,7 +410,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   shuffle.addEventListener('click', async () => {
     setBusy(true);
     try {
-      const next = await ctx.invoke<Table>('shuffle', [spread]);
+      const next = await ctx.invoke<Table>('shuffle', [spread, question.value.trim()]);
       if (signal.aborted) return;
       resetReading();
       current = next;

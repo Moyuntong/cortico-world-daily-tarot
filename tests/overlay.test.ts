@@ -33,6 +33,11 @@ describe('standalone overlay', () => {
       expect((await post('draw-complete', { token: 'draft' })).status).toBe(409);
       expect((await post('shuffle', {})).status).toBe(200);
       expect(invoke).toHaveBeenCalledWith('shuffle', ['career', '工作方向']);
+      expect((await post('shuffle', { question: '我在意什么' })).status).toBe(200);
+      expect(invoke).toHaveBeenLastCalledWith('shuffle', ['career', '我在意什么']);
+      expect((await post('shuffle', { question: '' })).status).toBe(200);
+      expect(invoke).toHaveBeenLastCalledWith('shuffle', ['career', '']);
+      expect((await post('shuffle', { question: 42 })).status).toBe(400);
       expect((await post('reveal', { token: 'draft', index: 6 })).status).toBe(200);
       expect(invoke).toHaveBeenCalledWith('reveal', ['draft', 6]);
       expect((await post('draw-complete', { token: 'draft', cards: [{ cardId: 'forged' }] })).status).toBe(200);

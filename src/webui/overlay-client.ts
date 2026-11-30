@@ -42,7 +42,7 @@ async function start(): Promise<void> {
     signal: controller.signal,
     invoke(method, args = []) {
       if (method === 'appearance') return api('appearance', { key: args[0], value: args[1] });
-      if (method === 'shuffle') return api('shuffle', { spread: args[0] });
+      if (method === 'shuffle') return api('shuffle', { spread: args[0], question: args[1] });
       if (method === 'reveal') return api('reveal', { token: args[0], index: args[1] });
       if (method === 'transcript') return api('transcript', { token: args[0] });
       if (method === 'publish') return api('draw-complete', { token: args[0] });

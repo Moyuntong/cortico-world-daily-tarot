@@ -389,3 +389,20 @@ body.tarot-overlay { background: transparent; margin: 0; }
 .tarot-history-cards strong { font-size: .85rem; }
 .tarot-history-transcript { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); }
 .tarot-history-transcript p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .55rem 0; }
+
+.daily-tarot .tarot-question-field { margin: .7rem 0; }
+.daily-tarot .tarot-question-field label { display: grid; gap: .3rem; }
+.daily-tarot .tarot-question-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 3.4rem;
+  resize: vertical;
+  padding: .5rem .65rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 58%, transparent);
+  border-radius: .55rem;
+  background: var(--pill);
+  color: var(--ink);
+  font: inherit;
+}
+.daily-tarot .tarot-question-field small,
+.daily-tarot .tarot-question-field textarea::placeholder { color: var(--muted); }

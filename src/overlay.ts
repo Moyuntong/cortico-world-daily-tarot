@@ -12,7 +12,7 @@ import { isSpreadId, type SpreadId } from './spread-catalog.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const LIFETIME = 30 * 60_000;
-const MAX_BODY = 4096;
+const MAX_BODY = 8192;
 
 export function isCardId(value: unknown): value is string {
   return typeof value === 'string' && /^(major-(0[0-9]|1[0-9]|2[01])|(wands|cups|swords|pentacles)-(0[1-9]|1[0-4]))$/.test(value);
@@ -221,7 +221,11 @@ export class TarotOverlay {
     if (path === '/api/shuffle') {
       const spread = body.spread ?? session.spread;
       if (!isSpreadId(spread)) throw new RequestError(400, '未知牌阵');
-      const table = await this.invoke('shuffle', [spread, session.question]) as { token: string };
+      const question = body.question ?? session.question;
+      if (question !== undefined && (typeof question !== 'string' || question.length > 1000)) {
+        throw new RequestError(400, '问题须为 1000 字以内的文字');
+      }
+      const table = await this.invoke('shuffle', [spread, question]) as { token: string };
       session.draft = table.token;
       return table;
     }
