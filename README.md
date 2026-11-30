@@ -32,7 +32,7 @@
 
 ## 箱庭与资料
 
-箱庭服务在打开牌桌时绑定 `127.0.0.1` 随机端口。安装包含适用于 macOS 12 及以上、支持 Apple Silicon 和 Intel 的透明 AppKit/WKWebView 小助手。开发副本缺少程序时，可用 Swift 命令行工具从源码构建（`sh scripts/build-native.sh`）。浮窗贴在桌面上方，翻完牌并发送解牌事件后自动淡出。可用牌桌「关闭」按钮或 Esc 退出。无法打开浮窗时，工具会返回有效期为 30 分钟的本机链接并尝试打开浏览器。WebUI 牌桌同样可用。
+箱庭服务在打开牌桌时绑定 `127.0.0.1` 随机端口。安装包含适用于 macOS 12 及以上、支持 Apple Silicon 和 Intel 的透明 AppKit/WKWebView 小助手。开发副本缺少程序时，可用 Swift 命令行工具从源码构建（`sh scripts/build-native.sh`）。浮窗贴在桌面上方，翻完后，牌按牌位排开，下方同步桌宠在这次解牌中实际说出的文字。箱庭会保留供回看。可用牌桌「关闭」按钮或 Esc 退出。无法打开浮窗时，工具会返回有效期为 30 分钟的本机链接并尝试打开浏览器。WebUI 牌桌同样可用。
 
 牌图由 Pamela Colman Smith 绘制，使用Wikimedia Commons 标注为 1910 年 Pamela-A 版的公版扫描，安装包内包含全部 78 张 JPEG。中文优先使用系统已有的 Noto Serif SC 或霞鹜文楷，英文字体优先使用 Cinzel，缺少字体时使用系统后备字体。运行时无需下载。
 

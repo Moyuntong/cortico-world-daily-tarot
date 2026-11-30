@@ -42,10 +42,20 @@ async function start(): Promise<void> {
     invoke(method, args = []) {
       if (method === 'shuffle') return api('shuffle', { spread: args[0] });
       if (method === 'reveal') return api('reveal', { token: args[0], index: args[1] });
+      if (method === 'transcript') return api('transcript', { token: args[0] });
       if (method === 'publish') return api('draw-complete', { token: args[0] });
       return Promise.reject(new Error('未知操作'));
     },
     async cardImage(id) { return '/assets/cards/' + encodeURIComponent(id) + '.jpg'; },
+    every(callback, ms) {
+      const timer = setInterval(callback, ms);
+      const stop = () => {
+        clearInterval(timer);
+        controller.signal.removeEventListener('abort', stop);
+      };
+      controller.signal.addEventListener('abort', stop, { once: true });
+      return stop;
+    },
     watchTheme(callback) {
       callback(settings.theme);
       const ws = new WebSocket(`ws://${location.host}/ws?session=${encodeURIComponent(token)}`);
@@ -56,10 +66,7 @@ async function start(): Promise<void> {
     spread: settings.spread,
     question: settings.question,
     close: () => close('牌桌已关闭，可关闭此页。'),
-    onComplete: () => {
-      // Leave time to see the final face before fading the native window.
-      setTimeout(() => close('已发送解牌请求。可关闭此页，回主聊天查看。'), 1400);
-    },
+
   });
   window.addEventListener('pagehide', () => controller.abort(), { once: true });
   window.addEventListener('keydown', (event) => {

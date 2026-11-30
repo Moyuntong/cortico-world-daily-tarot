@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { RunPhase, ToolDef, World, WorldHost, WorldWebUiDecl } from 'cortico/core/types.ts';
+import type { EventEnvelope, RunPhase, ToolDef, World, WorldHost, WorldWebUiDecl } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';
 import { DAILY_TAROT_CONFIG_GROUP, type DailyTarotConfigSection } from './config.ts';
 import { findTarotCard, type TarotCard } from './deck.ts';
@@ -42,6 +42,12 @@ interface PersistedState {
   readings: Reading[];
 }
 
+interface ReadingTranscript {
+  state: 'waiting' | 'reading' | 'finished';
+  lines: string[];
+  cursor: number;
+}
+
 interface PanelDraw {
   date: string;
   spread: SpreadId;
@@ -53,6 +59,7 @@ interface PanelDraw {
   deferSave?: boolean;
   saved?: boolean;
   delivery?: Promise<unknown>;
+  transcript?: ReadingTranscript;
 }
 
 const READING_STYLES = {
@@ -161,6 +168,7 @@ export class DailyTarotWorld implements World {
   private host?: WorldHost;
   private overlay?: TarotOverlay;
   private localChatCursor = 0;
+  private activeTranscript?: ReadingTranscript;
   private commandOpen?: { spread: SpreadId; at: number; result: ReturnType<DailyTarotWorld['openTable']> };
   private readonly drafts = new Map<string, PanelDraw>();
 
@@ -238,6 +246,48 @@ export class DailyTarotWorld implements World {
     });
   }
 
+  onEventsSettled(events: readonly EventEnvelope[], outcome: 'delivered' | 'discarded'): void {
+    for (const event of events) {
+      const token = event.meta?.tableToken;
+      if (event.type !== READING_COMPLETED || typeof token !== 'string') continue;
+      const transcript = this.drafts.get(token)?.transcript;
+      if (!transcript || transcript.state !== 'waiting') continue;
+      if (outcome === 'discarded') {
+        transcript.state = 'finished';
+        continue;
+      }
+      this.onTurnEnded();
+      transcript.cursor = this.host?.store.latestCursor() ?? event.cursor;
+      transcript.state = 'reading';
+      this.activeTranscript = transcript;
+    }
+  }
+
+  onTurnEnded(): void {
+    this.captureSpeech();
+    if (this.activeTranscript) this.activeTranscript.state = 'finished';
+    this.activeTranscript = undefined;
+  }
+
+  private captureSpeech(): void {
+    const host = this.host;
+    const transcript = this.activeTranscript;
+    if (!host || !transcript || transcript.state !== 'reading') return;
+    const toCursor = host.store.latestCursor();
+    if (toCursor <= transcript.cursor) return;
+    const events = host.store.range({ source: 'desktop-pet', fromCursor: transcript.cursor + 1, toCursor });
+    transcript.cursor = toCursor;
+    for (const event of events) {
+      if (event.type === 'desktop-pet.message' || event.type === 'desktop-pet.speech' || event.type === 'desktop-pet.answer') {
+        transcript.state = 'finished';
+        return;
+      }
+      if (event.type !== 'desktop-pet.self' || event.meta?.kind !== 'say' || !Array.isArray(event.meta.beats)) continue;
+      const spoken = event.meta.beats.map((beat) => typeof beat?.text === 'string' ? beat.text : '').join('');
+      if (spoken.trim()) transcript.lines.push(spoken);
+    }
+  }
+
   private async handleLocalOpenCommand(host: WorldHost): Promise<void> {
     const latest = host.store.latestCursor();
     if (latest <= this.localChatCursor) return;
@@ -299,6 +349,7 @@ export class DailyTarotWorld implements World {
   }
 
   async stop(): Promise<void> {
+    this.onTurnEnded();
     this.host = undefined;
     this.commandOpen = undefined;
     await this.overlay?.close();
@@ -437,18 +488,26 @@ export class DailyTarotWorld implements World {
       draft.selected.set(second, card);
       return { card, complete };
     }
+    if (method === 'transcript' && draft.transcript) {
+      this.captureSpeech();
+      const { state, lines } = draft.transcript;
+      return { state, lines };
+    }
     if (method === 'publish' && draft.reading && this.host) {
       if (!draft.saved) {
         this.saveReading(draft.reading);
         draft.saved = true;
       }
+      if (!draft.delivery) draft.transcript = { state: 'waiting', lines: [], cursor: 0 };
       draft.delivery ??= this.host.pushEvent({
         type: READING_COMPLETED,
         ts: nowIso(this.opts.timezone),
         source: this.id,
-        text: `操作者在塔罗牌桌完成翻牌，请在主聊天中解读以下结果。\n${this.format(draft.reading)}`,
+        text: `操作者在塔罗牌桌完成翻牌。请在同一轮通过桌宠的说话功能解读以下结果。牌桌会同步你实际说出的文字。\n${this.format(draft.reading)}`,
+        meta: { tableToken: first },
       }, { trigger: 'flush' }).catch((error) => {
         draft.delivery = undefined;
+        draft.transcript = undefined;
         throw error;
       });
       await draft.delivery;

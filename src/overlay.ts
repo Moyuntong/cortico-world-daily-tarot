@@ -73,7 +73,6 @@ export class TarotOverlay {
   private native?: Promise<string | undefined>;
   private nativeDir?: string;
   private stopped = false;
-  private nativeWindow?: ChildProcess;
 
   constructor(
     private readonly invoke: (method: string, args: unknown[]) => Promise<unknown>,
@@ -125,11 +124,8 @@ export class TarotOverlay {
     if (process.platform === 'darwin') {
       const binary = await (this.native ??= this.prepareNative());
       if (binary && !this.stopped) {
-        const previous = this.nativeWindow;
         const helper = this.launch(binary, [url]);
         if (await this.waitFor(helper, 7000, true)) {
-          previous?.kill();
-          this.nativeWindow = helper;
           return { url, mode: 'overlay' };
         }
       }
@@ -228,6 +224,7 @@ export class TarotOverlay {
     }
     if (!session.draft || body.token !== session.draft) throw new RequestError(409, '请先洗牌');
     if (path === '/api/reveal') return this.invoke('reveal', [session.draft, body.index]);
+    if (path === '/api/transcript') return this.invoke('transcript', [session.draft]);
     if (path === '/api/draw-complete') return this.invoke('publish', [session.draft]);
     throw new RequestError(404, '未知操作');
   }

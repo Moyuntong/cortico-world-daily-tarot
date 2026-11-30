@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ToolCallContext } from 'cortico/core/types.ts';
+import type { EventEnvelope, ToolCallContext } from 'cortico/core/types.ts';
 import { dryMountWorld, fakeWorldContext } from 'cortico/extensions/dry-mount.ts';
 import { DAILY_TAROT } from '../src/definition.ts';
 import { MAJOR_ARCANA, MINOR_ARCANA, TAROT_DECK } from '../src/deck.ts';
@@ -242,6 +242,42 @@ it('opens a named table from fresh local typed chat even when the model skips th
     expect(open).toHaveBeenCalledTimes(1);
   } finally {
     open.mockRestore();
+    await world.stop();
+  }
+});
+
+it('shows the spoken text verbatim only for the turn that receives the completed reading', async () => {
+  const world = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
+  const host = new FakeHost();
+  const records: EventEnvelope[] = [];
+  host.store.latestCursor = () => records.at(-1)?.cursor ?? 1;
+  host.store.range = (query) => records.filter((event) =>
+    event.cursor >= (query.fromCursor ?? 0) && event.cursor <= (query.toCursor ?? Infinity)
+    && (!query.source || query.source === event.source));
+  const speech = (cursor: number, ...parts: string[]): EventEnvelope => ({
+    cursor, source: 'desktop-pet', origin: 'external', ts: new Date().toISOString(),
+    type: 'desktop-pet.self', text: 'do not use envelope text',
+    meta: { kind: 'say', beats: parts.map((text) => ({ text })) },
+  });
+  try {
+    await world.start(host);
+    const call = (method: string, args: unknown[]) => world.webUi!().invoke!('tarot-table', method, args);
+    const { token } = await call('shuffle', ['timeline']) as { token: string };
+    for (const index of [0, 1, 2]) await call('reveal', [token, index]);
+    await call('publish', [token]);
+    records.push(speech(2, '开场前的其他聊天'));
+    expect(await call('transcript', [token])).toEqual({ state: 'waiting', lines: [] });
+    world.onEventsSettled?.(host.events, 'delivered');
+    records.push(speech(3, '过去：', '先看第一张。'), speech(4, '现在有两个选择。\n慢慢来。'));
+    expect(await call('transcript', [token])).toEqual({
+      state: 'reading', lines: ['过去：先看第一张。', '现在有两个选择。\n慢慢来。'],
+    });
+    records.push({ ...speech(5, '新的提问'), type: 'desktop-pet.message' }, speech(6, '下一轮聊天的答复'));
+    world.onTurnEnded?.();
+    expect(await call('transcript', [token])).toEqual({
+      state: 'finished', lines: ['过去：先看第一张。', '现在有两个选择。\n慢慢来。'],
+    });
+  } finally {
     await world.stop();
   }
 });

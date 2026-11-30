@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Keep the table open after revealing and show the desktop pet’s actual spoken reading below the arranged cards.
+
 ## 0.3.3
 
 - Handle explicit local typed commands to open a named tarot table, independent of model tool selection.

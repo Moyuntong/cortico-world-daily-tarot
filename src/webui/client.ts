@@ -20,6 +20,7 @@ export interface TableContext {
   signal: AbortSignal;
   invoke<T = unknown>(method: string, args?: unknown[]): Promise<T>;
   cardImage(id: string): Promise<string>;
+  every(callback: () => void, ms: number): () => void;
   watchTheme(callback: (theme: string) => void): void;
 }
 
@@ -27,7 +28,6 @@ interface TableOptions {
   spread?: SpreadId;
   question?: string;
   close?: () => void;
-  onComplete?: () => void;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null, text?: string): HTMLElementTagNameMap[K] {
@@ -87,7 +87,15 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   const results = element('div', 'tarot-results');
   const stage = element('div', 'tarot-stage');
   stage.append(board, results);
-  table.append(choices, controls, status, stage);
+  const reading = element('section', 'tarot-reading');
+  reading.hidden = true;
+  const readingStatus = element('p', 'tarot-status');
+  readingStatus.setAttribute('role', 'status');
+  const transcript = element('div', 'tarot-transcript');
+  transcript.setAttribute('role', 'log');
+  transcript.setAttribute('aria-label', '桌宠的解牌文字');
+  reading.append(element('h3', null, '桌宠解牌'), readingStatus, transcript);
+  table.append(choices, controls, status, stage, reading);
   root.append(table);
   ctx.root.append(root);
 
@@ -109,6 +117,43 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   let historyRequest = 0;
   let selectedDate: string | undefined;
   let history: History | undefined;
+  let stopReading: (() => void) | undefined;
+
+  function resetReading(): void {
+    stopReading?.();
+    stopReading = undefined;
+    transcript.replaceChildren();
+    reading.hidden = true;
+    delete stage.dataset.complete;
+    board.hidden = false;
+  }
+
+  function watchReading(token: string): void {
+    stopReading?.();
+    readingStatus.textContent = '等待桌宠解牌…';
+    let pending = false;
+    let count = 0;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const result = await ctx.invoke<{ state: string; lines: string[] }>('transcript', [token]);
+        if (signal.aborted || current?.token !== token || reading.hidden) return;
+        for (const line of result.lines.slice(count)) transcript.append(element('p', null, line));
+        count = result.lines.length;
+        if (result.state === 'finished') {
+          readingStatus.textContent = count ? '' : '这轮没有收到桌宠的解牌文字。';
+          stopReading?.();
+        } else if (count) readingStatus.textContent = '桌宠正在解牌…';
+      } catch {
+        if (!signal.aborted && current?.token === token) readingStatus.textContent = '暂时无法同步解牌，正在重试…';
+      } finally {
+        pending = false;
+      }
+    };
+    stopReading = ctx.every(() => { void refresh(); }, 600);
+    void refresh();
+  }
 
   function showRecords(): void {
     if (!history) return;
@@ -178,12 +223,13 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       await ctx.invoke('publish', [current.token]);
       if (signal.aborted) return;
       retry.hidden = true;
-      status.textContent = '已请求桌宠在主聊天解牌。';
-      options.onComplete?.();
+      status.textContent = '翻牌完成';
+      watchReading(current.token);
     } catch {
       if (signal.aborted) return;
       retry.hidden = false;
       status.textContent = '牌阵已保存，发送解牌请求失败。';
+      readingStatus.textContent = '可以重试发送解牌请求。';
     }
   }
 
@@ -192,6 +238,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     try {
       const next = await ctx.invoke<Table>('shuffle', [spread]);
       if (signal.aborted) return;
+      resetReading();
       current = next;
       revealed = 0;
       finished = false;
@@ -229,6 +276,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     if (!selected || selected.dataset.spread === spread || busy) return;
     spread = selected.dataset.spread as SpreadId;
     for (const choice of spreadButtons) choice.setAttribute('aria-pressed', String(choice === selected));
+    resetReading();
     current = undefined;
     retry.hidden = true;
     board.replaceChildren();
@@ -269,6 +317,10 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       revealed += 1;
       finished = complete;
       if (complete) {
+        stage.dataset.complete = 'true';
+        board.hidden = true;
+        reading.hidden = false;
+        readingStatus.textContent = '正在发送解牌请求…';
         status.textContent = '翻牌完成，正在发送解牌请求。';
         if (!options.close) void loadHistory();
         await publish();
@@ -332,6 +384,10 @@ function mount(ctx: WebUiPanelContext): void {
         images.set(id, pending);
       }
       return pending;
+    },
+    every(callback, ms) {
+      const timer = ctx.interval(callback, ms);
+      return () => timer.dispose();
     },
     watchTheme(callback) {
       const refresh = async () => {
