@@ -171,24 +171,9 @@ body.tarot-overlay { background: transparent; margin: 0; }
 .daily-tarot .tarot-reading .tarot-status:empty { display: none; }
 
 .daily-tarot .tarot-reading-notice {
-  justify-self: end;
-  max-width: min(45rem, 100%);
-  box-sizing: border-box;
-  padding: .45rem .7rem;
-  border: 1px solid var(--gold);
-  border-radius: .5rem;
-  color: var(--ink);
-  background: var(--panel);
-  font-size: .82rem;
+  margin-top: .55rem;
+  color: var(--muted);
+  font-size: .8rem;
   line-height: 1.45;
   text-align: end;
-}
-
-.tarot-overlay .daily-tarot { padding-bottom: 5rem; }
-.tarot-overlay .tarot-reading-notice {
-  position: fixed;
-  z-index: 3;
-  inset-inline-end: 14px;
-  bottom: 14px;
-  max-width: min(45rem, calc(100% - 28px));
 }

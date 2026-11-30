@@ -1,4 +1,3 @@
-import { READING_NOTICE } from '../reading-notice.ts';
 import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { DrawnCard } from '../spreads.ts';
 import { SPREADS, SPREAD_IDS, type SpreadId, type SpreadPosition } from '../spread-catalog.ts';
@@ -96,8 +95,9 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   transcript.setAttribute('role', 'log');
   transcript.setAttribute('aria-label', '桌宠的解牌文字');
   reading.append(element('h3', null, '桌宠解牌'), readingStatus, transcript);
-  table.append(choices, controls, status, stage, reading);
-  root.append(table, element('footer', 'tarot-reading-notice', READING_NOTICE));
+  const notice = element('footer', 'tarot-reading-notice', '塔罗仅供自我观察，不构成指导意见，请勿用于重大决策。');
+  table.append(choices, controls, status, stage, reading, notice);
+  root.append(table);
   ctx.root.append(root);
 
   const month = element('input', 'tarot-month');

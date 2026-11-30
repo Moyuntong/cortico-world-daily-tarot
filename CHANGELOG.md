@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7
+
+- Place a short purpose notice inside the lower-right corner of the tarot table.
+
 ## 0.3.6
 
 - Clarify the self-reflection purpose and decision-making limits in the card table, documentation, and reading instructions.
