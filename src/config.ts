@@ -17,7 +17,7 @@ export const DAILY_TAROT_DEFAULTS: DailyTarotConfigSection = {
   theme: 'star-velvet',
   allowReversed: true,
   deckScope: 'full',
-  reversedRate: 0.5,
+  reversedRate: 0.25,
   dailyResetHour: 0,
   readingStyle: 'gentle',
 };

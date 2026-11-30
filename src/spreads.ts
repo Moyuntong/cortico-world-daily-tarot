@@ -1,3 +1,4 @@
+import { DAILY_TAROT_DEFAULTS } from './config.ts';
 import { randomInt } from 'node:crypto';
 import { MAJOR_ARCANA, TAROT_DECK, type TarotCard } from './deck.ts';
 
@@ -51,7 +52,7 @@ export function orientCard(card: TarotCard, position: SpreadPosition, opts: Draw
 
 export function effectiveReversedRate(opts: DrawOptions): number {
   if (!opts.allowReversed) return 0;
-  return Number.isFinite(opts.reversedRate) ? Math.max(0, Math.min(1, opts.reversedRate!)) : 0.5;
+  return Number.isFinite(opts.reversedRate) ? Math.max(0, Math.min(1, opts.reversedRate!)) : DAILY_TAROT_DEFAULTS.reversedRate;
 }
 
 export function drawFromDeck(spreadId: SpreadId, opts: DrawOptions): DrawnCard[] {

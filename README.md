@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | `theme` | `star-velvet` | 暗夜星绒，或以 `parchment` 切换为复古羊皮纸 |
 | `deckScope` | `full` | 完整 78 张，或以 `major-only` 使用 22 张大阿卡纳 |
-| `reversedRate` | `0.5` | 0–1 的逆位概率 |
+| `reversedRate` | `0.25` | 0–1 的逆位概率 |
 | `allowReversed` | `true` | 兼容旧版。设为 `false` 时全部为正位 |
 | `dailyResetHour` | `0` | World 时区的换日小时（0–23）。例如设为 4 时，凌晨 4 点前沿用上一日期 |
 | `readingStyle` | `gentle` | 温柔疗愈（`gentle`）、客观直白（`objective`）、简短金句（`concise`） |
