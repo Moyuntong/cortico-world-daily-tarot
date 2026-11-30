@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE, type Appearance } from '../src/appearance.ts';
 import { once } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -7,8 +8,8 @@ describe('standalone overlay', () => {
   it('serves local assets, scopes draw actions, streams themes, and closes its server', async () => {
     const invoke = vi.fn(async (method: string, _args: unknown[]) =>
       method === 'shuffle' ? { token: 'draft' } : { completed: true });
-    let theme = 'star-velvet';
-    const overlay = new TarotOverlay(invoke, () => theme);
+    let theme: Appearance['theme'] = 'star-velvet';
+    const overlay = new TarotOverlay(invoke, () => ({ ...DEFAULT_APPEARANCE, theme }));
     const link = new URL(await overlay.createLink('career', '工作方向'));
     const origin = link.origin;
     const token = link.hash.slice(1);
@@ -28,7 +29,7 @@ describe('standalone overlay', () => {
 
       expect((await post('shuffle', {}, 'https://example.org')).status).toBe(403);
       expect((await post('settings', {}, origin, 'invalid')).status).toBe(401);
-      expect(await (await post('settings', {})).json()).toEqual({ spread: 'career', question: '工作方向', theme });
+      expect(await (await post('settings', {})).json()).toEqual({ spread: 'career', question: '工作方向', ...DEFAULT_APPEARANCE, theme });
       expect((await post('draw-complete', { token: 'draft' })).status).toBe(409);
       expect((await post('shuffle', {})).status).toBe(200);
       expect(invoke).toHaveBeenCalledWith('shuffle', ['career', '工作方向']);
@@ -39,10 +40,10 @@ describe('standalone overlay', () => {
 
       const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws?session=' + token, { origin });
       const [initial] = await once(socket, 'message');
-      expect(JSON.parse(String(initial))).toEqual({ theme });
+      expect(JSON.parse(String(initial))).toEqual({ ...DEFAULT_APPEARANCE, theme });
       theme = 'parchment';
       const [updated] = await once(socket, 'message');
-      expect(JSON.parse(String(updated))).toEqual({ theme: 'parchment' });
+      expect(JSON.parse(String(updated))).toEqual({ ...DEFAULT_APPEARANCE, theme: 'parchment' });
     } finally {
       await overlay.close();
     }

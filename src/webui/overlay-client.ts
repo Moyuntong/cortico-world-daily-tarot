@@ -1,3 +1,4 @@
+import { cardAssetPath, type Appearance } from '../appearance.ts';
 import { mountTable } from './client.ts';
 import type { SpreadId } from '../spread-catalog.ts';
 
@@ -35,18 +36,19 @@ function close(message: string): void {
 }
 
 async function start(): Promise<void> {
-  const settings = await api<{ spread: SpreadId; question?: string; theme: string }>('settings');
+  const settings = await api<{ spread: SpreadId; question?: string } & Appearance>('settings');
   mountTable({
     root,
     signal: controller.signal,
     invoke(method, args = []) {
+      if (method === 'appearance') return api('appearance', { key: args[0], value: args[1] });
       if (method === 'shuffle') return api('shuffle', { spread: args[0] });
       if (method === 'reveal') return api('reveal', { token: args[0], index: args[1] });
       if (method === 'transcript') return api('transcript', { token: args[0] });
       if (method === 'publish') return api('draw-complete', { token: args[0] });
       return Promise.reject(new Error('未知操作'));
     },
-    async cardImage(id) { return '/assets/cards/' + encodeURIComponent(id) + '.jpg'; },
+    async cardImage(id, face) { return '/assets/cards/' + cardAssetPath(encodeURIComponent(id), face); },
     every(callback, ms) {
       const timer = setInterval(callback, ms);
       const stop = () => {
@@ -56,10 +58,10 @@ async function start(): Promise<void> {
       controller.signal.addEventListener('abort', stop, { once: true });
       return stop;
     },
-    watchTheme(callback) {
-      callback(settings.theme);
+    watchAppearance(callback) {
+      callback(settings);
       const ws = new WebSocket(`ws://${location.host}/ws?session=${encodeURIComponent(token)}`);
-      ws.addEventListener('message', ({ data }) => callback(JSON.parse(String(data)).theme));
+      ws.addEventListener('message', ({ data }) => callback(JSON.parse(String(data))));
       controller.signal.addEventListener('abort', () => ws.close(), { once: true });
     },
   }, {

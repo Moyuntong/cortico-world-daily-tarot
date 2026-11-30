@@ -32,13 +32,18 @@
 
 每日一抽与已完成的牌阵写入本机 `dataDir/daily-tarot-state.json`。旧版锁定牌在加载时并入对应日期的历史。工具抽牌时附带的问题也会保存在本地记录中。
 
+## 牌桌外观
+
+在箱庭或 WebUI 牌桌的「外观」里，可以分别选择背景、牌背和牌面。背景有暗夜星绒、复古羊皮纸与墨绿森林，牌背有星纹斜线、绿叶藤纹与古金菱格。两套完整牌图随包离线使用，切换牌面也会更新已经翻开的牌。三个选项会保存为当前 World 的默认外观。
+
 ## 箱庭与资料
 
 箱庭服务在打开牌桌时绑定 `127.0.0.1` 随机端口。安装包含适用于 macOS 12 及以上、支持 Apple Silicon 和 Intel 的透明 AppKit/WKWebView 小助手。开发副本缺少程序时，可用 Swift 命令行工具从源码构建（`sh scripts/build-native.sh`）。浮窗贴在桌面上方，翻完后，牌按牌位排开，下方同步桌宠在这次解牌中实际说出的文字。箱庭会保留供回看。可用牌桌「关闭」按钮或 Esc 退出。无法打开浮窗时，工具会返回有效期为 30 分钟的本机链接并尝试打开浏览器。WebUI 牌桌同样可用。
 
 牌图由 Pamela Colman Smith 绘制，使用Wikimedia Commons 标注为 1910 年 Pamela-A 版的公版扫描，安装包内包含全部 78 张 JPEG。中文优先使用系统已有的 Noto Serif SC 或霞鹜文楷，英文字体优先使用 Cinzel，缺少字体时使用系统后备字体。运行时无需下载。
 
-- [78 张牌图来源](assets/cards/SOURCES.md)
+- [1910 Pamela-A 牌图来源](assets/cards/SOURCES.md)
+- [1909 Roses & Lilies 牌图来源](assets/cards/roses-lilies/SOURCES.md)
 - [韦特—史密斯塔罗参考](docs/tarot-reference.md)
 
 ## 开发与验证

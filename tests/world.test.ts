@@ -331,3 +331,22 @@ it('maps every position to its own slot and deals all cards of the larger spread
     }
   }
 });
+
+it('persists only validated appearance fields and serves distinct artwork for each edition', async () => {
+  const ctx = fakeWorldContext(DAILY_TAROT, { scratchDir });
+  const world = DAILY_TAROT.create(ctx);
+  const invoke = world.webUi!().invoke!;
+  expect(await invoke('tarot-table', 'appearance', ['theme', 'forest-ink'])).toMatchObject({ theme: 'forest-ink' });
+  expect(await invoke('tarot-table', 'appearance', ['cardBack', 'gold-lattice'])).toMatchObject({ cardBack: 'gold-lattice' });
+  expect(await invoke('tarot-table', 'appearance', ['cardFace', 'roses-lilies'])).toMatchObject({ cardFace: 'roses-lilies' });
+  await expect(invoke('tarot-table', 'appearance', ['enabled', false])).rejects.toThrow();
+  await expect(invoke('tarot-table', 'appearance', ['cardFace', '../bad'])).rejects.toThrow();
+  const restarted = DAILY_TAROT.create(ctx);
+  expect(await restarted.webUi!().invoke!('tarot-table', 'settings', [])).toEqual({
+    theme: 'forest-ink', cardBack: 'gold-lattice', cardFace: 'roses-lilies',
+  });
+  const classic = await invoke('tarot-table', 'card-image', ['major-00', 'pamela-a']);
+  const roses = await invoke('tarot-table', 'card-image', ['major-00', 'roses-lilies']);
+  expect(roses).toMatchObject({ $binary: { mime: 'image/jpeg', base64: expect.stringMatching(/^\/9j\//) } });
+  expect(roses).not.toEqual(classic);
+});

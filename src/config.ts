@@ -1,9 +1,9 @@
+import { APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, type Appearance } from './appearance.ts';
 import type { ConfigGroup } from 'cortico/core/types.ts';
 
 /** config.json 的 worlds.daily-tarot 段，默认禁用；bot 或部署可启用。 */
-export interface DailyTarotConfigSection {
+export interface DailyTarotConfigSection extends Appearance {
   enabled: boolean;
-  theme: 'star-velvet' | 'parchment';
   /** 抽牌时是否包含逆位；热改。 */
   allowReversed: boolean;
   deckScope: 'full' | 'major-only';
@@ -14,7 +14,7 @@ export interface DailyTarotConfigSection {
 
 export const DAILY_TAROT_DEFAULTS: DailyTarotConfigSection = {
   enabled: false,
-  theme: 'star-velvet',
+  ...DEFAULT_APPEARANCE,
   allowReversed: true,
   deckScope: 'full',
   reversedRate: 0.25,
@@ -31,7 +31,13 @@ export const DAILY_TAROT_CONFIG_GROUP: ConfigGroup = {
     title: 'Daily Tarot',
     properties: {
       'worlds.daily-tarot.theme': {
-        type: 'string', title: '牌桌主题', enum: ['star-velvet', 'parchment'], 'x-hot': true,
+        type: 'string', title: '牌桌主题', enum: Object.keys(APPEARANCE_OPTIONS.theme), 'x-hot': true,
+      },
+      'worlds.daily-tarot.cardBack': {
+        type: 'string', title: '牌背', enum: Object.keys(APPEARANCE_OPTIONS.cardBack), 'x-hot': true,
+      },
+      'worlds.daily-tarot.cardFace': {
+        type: 'string', title: '牌面版本', enum: Object.keys(APPEARANCE_OPTIONS.cardFace), 'x-hot': true,
       },
       'worlds.daily-tarot.deckScope': {
         type: 'string', title: '牌库范围', enum: ['full', 'major-only'], 'x-hot': true,

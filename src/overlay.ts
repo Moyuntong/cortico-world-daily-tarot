@@ -1,3 +1,4 @@
+import { cardAssetPath, DEFAULT_APPEARANCE, type Appearance } from './appearance.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -17,8 +18,8 @@ export function isCardId(value: unknown): value is string {
   return typeof value === 'string' && /^(major-(0[0-9]|1[0-9]|2[01])|(wands|cups|swords|pentacles)-(0[1-9]|1[0-4]))$/.test(value);
 }
 
-export function loadCardImage(id: string): Promise<Buffer> {
-  return readFile(join(ROOT, 'assets', 'cards', id + '.jpg'));
+export function loadCardImage(id: string, face = DEFAULT_APPEARANCE.cardFace): Promise<Buffer> {
+  return readFile(join(ROOT, 'assets', 'cards', cardAssetPath(id, face)));
 }
 
 interface Session {
@@ -76,7 +77,7 @@ export class TarotOverlay {
 
   constructor(
     private readonly invoke: (method: string, args: unknown[]) => Promise<unknown>,
-    private readonly theme: () => string,
+    private readonly appearance: () => Appearance,
   ) {
     this.server.on('upgrade', (request, socket, head) => {
       if (!this.matchesHost(request) || request.headers.origin !== this.origin()) {
@@ -91,14 +92,14 @@ export class TarotOverlay {
       }
       this.sockets.handleUpgrade(request, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
-        let last = this.theme();
-        ws.send(JSON.stringify({ theme: last }));
+        let last = JSON.stringify(this.appearance());
+        ws.send(last);
         const timer = setInterval(() => {
           if (!this.session(token)) return ws.close(1008);
-          const next = this.theme();
+          const next = JSON.stringify(this.appearance());
           if (next !== last && ws.readyState === ws.OPEN) {
             last = next;
-            ws.send(JSON.stringify({ theme: next }));
+            ws.send(next);
           }
         }, 500);
         ws.once('close', () => clearInterval(timer));
@@ -189,10 +190,11 @@ export class TarotOverlay {
       if (!this.matchesHost(request)) throw new RequestError(403, '无效主机');
       const path = new URL(request.url ?? '/', this.origin()).pathname;
       const file = Object.hasOwn(STATIC, path) ? STATIC[path] : undefined;
-      const card = path.match(/^\/assets\/cards\/([^/]+)\.jpg$/)?.[1];
+      const asset = path.match(/^\/assets\/cards\/(roses-lilies\/)?([^/]+)\.jpg$/);
+      const card = asset?.[2];
 
       if (request.method === 'GET' && (file || isCardId(card))) {
-        const data = file ? await readFile(join(ROOT, file[0])) : await loadCardImage(card!);
+        const data = file ? await readFile(join(ROOT, file[0])) : await loadCardImage(card!, asset?.[1] ? 'roses-lilies' : 'pamela-a');
         response.writeHead(200, { 'Content-Type': file?.[1] ?? 'image/jpeg' });
         response.end(data);
         return;
@@ -214,7 +216,8 @@ export class TarotOverlay {
   }
 
   private async action(path: string, session: Session, body: Record<string, unknown>): Promise<unknown> {
-    if (path === '/api/settings') return { spread: session.spread, question: session.question, theme: this.theme() };
+    if (path === '/api/settings') return { spread: session.spread, question: session.question, ...this.appearance() };
+    if (path === '/api/appearance') return this.invoke('appearance', [body.key, body.value]);
     if (path === '/api/shuffle') {
       const spread = body.spread ?? session.spread;
       if (!isSpreadId(spread)) throw new RequestError(400, '未知牌阵');

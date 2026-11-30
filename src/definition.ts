@@ -10,6 +10,7 @@ export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
   create: (ctx) =>
     new DailyTarotWorld({
       cfg: ctx.cfg,
+      persistAppearance: (patch) => ctx.persist(patch),
       timezone: ctx.timezone,
       dataDir: ctx.dataDir,
     }),

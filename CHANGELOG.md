@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.14
+
+- Offer separate saved background, card-back, and card-art options, including the 1909 archival deck.
+
 ## 0.3.13
 
 - Enlarge the native table, improve card selection targets, and fit large spread previews with stable labels.

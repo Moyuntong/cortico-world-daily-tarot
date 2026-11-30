@@ -1,3 +1,4 @@
+import { APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, type Appearance } from '../appearance.ts';
 import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { DrawnCard } from '../spreads.ts';
 import { SPREADS, SPREAD_IDS, SPREAD_LAYOUTS, type SpreadId, type SpreadPosition } from '../spread-catalog.ts';
@@ -19,9 +20,9 @@ export interface TableContext {
   root: HTMLElement;
   signal: AbortSignal;
   invoke<T = unknown>(method: string, args?: unknown[]): Promise<T>;
-  cardImage(id: string): Promise<string>;
+  cardImage(id: string, face: Appearance['cardFace']): Promise<string>;
   every(callback: () => void, ms: number): () => void;
-  watchTheme(callback: (theme: string) => void): void;
+  watchAppearance(callback: (appearance: Appearance) => void): void;
 }
 
 interface TableOptions {
@@ -50,8 +51,7 @@ function cardLabel(card: DrawnCard): string {
 export function mountTable(ctx: TableContext, options: TableOptions = {}): void {
   const { signal } = ctx;
   const root = element('div', 'daily-tarot');
-  root.dataset.theme = 'star-velvet';
-  ctx.watchTheme((theme) => { root.dataset.theme = theme; });
+  let appearance = DEFAULT_APPEARANCE;
   const table = element('section', 'tarot-section');
   const archive = element('section', 'tarot-section');
   const header = element('header', 'tarot-header');
@@ -62,7 +62,43 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     close.addEventListener('click', options.close, { signal });
     header.append(close);
   }
-  table.append(header);
+  const customization = element('details', 'tarot-appearance');
+  customization.append(element('summary', null, '外观'));
+  const fields = element('div', 'tarot-appearance-fields');
+  const feedback = element('small', 'tarot-appearance-status');
+  feedback.setAttribute('role', 'status');
+  const labels = { theme: '背景', cardBack: '牌背', cardFace: '牌面' } as const;
+  const selectors = new Map<keyof Appearance, HTMLSelectElement>();
+  for (const key of Object.keys(labels) as Array<keyof Appearance>) {
+    const field = element('label', null, labels[key]);
+    const select = element('select');
+    select.disabled = true;
+    for (const [value, label] of Object.entries(APPEARANCE_OPTIONS[key])) {
+      const option = element('option', null, label);
+      option.value = value;
+      select.append(option);
+    }
+    selectors.set(key, select);
+    select.addEventListener('change', async () => {
+      for (const input of selectors.values()) input.disabled = true;
+      feedback.textContent = '';
+      try {
+        const updated = await ctx.invoke<Appearance>('appearance', [key, select.value]);
+        if (!signal.aborted) applyAppearance(updated);
+      } catch {
+        if (!signal.aborted) {
+          select.value = appearance[key];
+          feedback.textContent = '外观未能保存，请重试。';
+        }
+      } finally {
+        if (!signal.aborted) for (const input of selectors.values()) input.disabled = false;
+      }
+    }, { signal });
+    field.append(select);
+    fields.append(field);
+  }
+  customization.append(fields, feedback);
+  table.append(header, customization);
   if (options.question) table.append(element('p', 'tarot-question', options.question));
   const choices = element('div', 'tarot-choices');
   choices.setAttribute('role', 'group');
@@ -121,6 +157,35 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   let selectedDate: string | undefined;
   let history: History | undefined;
   let stopReading: (() => void) | undefined;
+
+  function applyAppearance(next: Appearance): void {
+    const changed = appearance.cardFace !== next.cardFace;
+    appearance = next;
+    root.dataset.theme = next.theme;
+    root.dataset.cardBack = next.cardBack;
+    for (const [key, input] of selectors) input.value = next[key];
+    if (changed) {
+      for (const image of results.querySelectorAll<HTMLImageElement>('img[data-card-id]')) void loadFace(image);
+    }
+  }
+
+  async function loadFace(image: HTMLImageElement): Promise<void> {
+    const face = appearance.cardFace;
+    try {
+      const source = await ctx.cardImage(image.dataset.cardId!, face);
+      if (!signal.aborted && image.isConnected && appearance.cardFace === face) image.src = source;
+    } catch {
+      if (!signal.aborted && appearance.cardFace === face && !image.getAttribute('src')) {
+        image.alt = '牌图暂不可用';
+      }
+    }
+  }
+
+  applyAppearance(DEFAULT_APPEARANCE);
+  ctx.watchAppearance((updated) => {
+    applyAppearance(updated);
+    for (const input of selectors.values()) input.disabled = false;
+  });
 
   function showSlots(id: SpreadId): void {
     const layout = SPREAD_LAYOUTS[id];
@@ -337,6 +402,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       const img = element('img');
       img.alt = card.nameEn;
       img.dataset.orientation = card.orientation;
+      img.dataset.cardId = card.cardId;
       front.append(img);
       flip.append(front);
       scene.append(flip);
@@ -346,9 +412,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       result.append(scene, caption);
       const slot = results.children[card.position.index];
       slot.replaceChildren(result);
-      void ctx.cardImage(card.cardId).then((src) => { if (!signal.aborted) img.src = src; }).catch(() => {
-        if (!signal.aborted) front.replaceChildren(element('span', null, '牌图暂不可用'));
-      });
+      void loadFace(img);
       revealed += 1;
       finished = complete;
       if (complete) {
@@ -412,19 +476,20 @@ function mount(ctx: WebUiPanelContext): void {
     root: ctx.root,
     signal: ctx.signal,
     invoke: (method, args) => ctx.invoke(method, args),
-    cardImage(id) {
-      let pending = images.get(id);
+    cardImage(id, face) {
+      const key = `${face}/${id}`;
+      let pending = images.get(key);
       if (!pending) {
-        pending = ctx.invokeBinary('card-image', [id]).then((blob) => {
+        pending = ctx.invokeBinary('card-image', [id, face]).then((blob) => {
           if (ctx.signal.aborted) throw new Error('Panel closed');
           const url = URL.createObjectURL(blob);
           urls.add(url);
           return url;
         }).catch((error) => {
-          images.delete(id);
+          images.delete(key);
           throw error;
         });
-        images.set(id, pending);
+        images.set(key, pending);
       }
       return pending;
     },
@@ -432,11 +497,11 @@ function mount(ctx: WebUiPanelContext): void {
       const timer = ctx.interval(callback, ms);
       return () => timer.dispose();
     },
-    watchTheme(callback) {
+    watchAppearance(callback) {
       const refresh = async () => {
         try {
-          const settings = await ctx.invoke<{ theme: string }>('settings');
-          if (!ctx.signal.aborted) callback(settings.theme);
+          const settings = await ctx.invoke<Appearance>('settings');
+          if (!ctx.signal.aborted) callback(settings);
         } catch { /* Keep the last theme while the connection is unavailable. */ }
       };
       void refresh();

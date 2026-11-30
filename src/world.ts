@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE, isAppearanceValue, type Appearance } from './appearance.ts';
 /** 每日塔罗 World 的工具、选牌面板与本地状态。 */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -74,6 +75,7 @@ const READING_STYLES = {
 export interface DailyTarotWorldOptions {
   /** `worlds.daily-tarot` 的活引用。 */
   cfg: DailyTarotConfigSection;
+  persistAppearance?: (patch: Partial<Appearance>) => void;
   timezone: string;
   dataDir?: string;
 }
@@ -348,7 +350,7 @@ export class DailyTarotWorld implements World {
     this.localChatCursor = host.store.latestCursor();
     this.overlay = new TarotOverlay(
       (method, args) => this.invokePanel(method, args, true),
-      () => this.theme(),
+      () => this.appearance(),
     );
   }
 
@@ -446,14 +448,28 @@ export class DailyTarotWorld implements World {
     return this.formatWithReferences(reading, Boolean(existing));
   }
 
-  private theme(): string {
-    return this.opts.cfg.theme === 'parchment' ? 'parchment' : 'star-velvet';
+  private appearance(): Appearance {
+    const { theme, cardBack, cardFace } = this.opts.cfg;
+    return {
+      theme: isAppearanceValue('theme', theme) ? theme : DEFAULT_APPEARANCE.theme,
+      cardBack: isAppearanceValue('cardBack', cardBack) ? cardBack : DEFAULT_APPEARANCE.cardBack,
+      cardFace: isAppearanceValue('cardFace', cardFace) ? cardFace : DEFAULT_APPEARANCE.cardFace,
+    };
   }
 
   private async invokePanel(method: string, [first, second]: unknown[], overlay = false): Promise<unknown> {
-    if (method === 'settings') return { theme: this.theme() };
+    if (method === 'settings') return this.appearance();
+    if (method === 'appearance') {
+      if (!this.opts.persistAppearance) throw new Error('保存外观设置不可用');
+      if (first === 'theme' && isAppearanceValue(first, second)) this.opts.persistAppearance({ theme: second });
+      else if (first === 'cardBack' && isAppearanceValue(first, second)) this.opts.persistAppearance({ cardBack: second });
+      else if (first === 'cardFace' && isAppearanceValue(first, second)) this.opts.persistAppearance({ cardFace: second });
+      else throw new Error('无效外观选项');
+      return this.appearance();
+    }
     if (method === 'card-image' && isCardId(first)) {
-      return { $binary: { mime: 'image/jpeg', base64: (await loadCardImage(first)).toString('base64') } };
+      const face = isAppearanceValue('cardFace', second) ? second : DEFAULT_APPEARANCE.cardFace;
+      return { $binary: { mime: 'image/jpeg', base64: (await loadCardImage(first, face)).toString('base64') } };
     }
     if (method === 'history') {
       const date = this.todayDate();
