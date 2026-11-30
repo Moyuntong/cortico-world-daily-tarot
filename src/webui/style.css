@@ -209,3 +209,24 @@ body.tarot-overlay { background: transparent; margin: 0; }
 ) {
   width: min(100%, calc(var(--layout-columns) * 2.45rem));
 }
+
+.daily-tarot .tarot-controls { scroll-margin-block-start: .85rem; }
+.daily-tarot .tarot-shuffle {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.6rem;
+  padding: .45rem 1.15rem;
+  border: 1px solid #efd79a;
+  border-radius: .65rem;
+  background: linear-gradient(155deg, #ffe7ab, #d0a459);
+  color: #34241b;
+  box-shadow: inset 0 1px 0 #fff1cc, 0 3px 10px #140f2340;
+}
+.daily-tarot .tarot-shuffle::before { content: "✦" / ""; font-size: .9em; }
+.daily-tarot .tarot-shuffle:not(:disabled):hover {
+  background: linear-gradient(155deg, #fff0c5, #e0b665);
+}
+.daily-tarot .tarot-shuffle:not(:disabled):active {
+  box-shadow: inset 0 2px 2px #53351940;
+}

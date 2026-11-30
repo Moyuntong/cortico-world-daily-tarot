@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.12
+
+- Scroll to the card selection area after shuffling and restyle the shuffle button.
+
 ## 0.3.11
 
 - Add five sourced spreads and show labeled layouts during selection.

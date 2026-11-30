@@ -78,6 +78,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
     return choice;
   });
   const shuffle = makeButton('洗牌', true);
+  shuffle.classList.add('tarot-shuffle');
   const retry = makeButton('重试发送解牌请求');
   retry.hidden = true;
   const controls = element('div', 'tarot-controls');
@@ -293,6 +294,8 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
         board.append(fan);
       }
       status.textContent = `请选择 ${next.positions.length} 张牌 · ${next.positions[0].labelZh}`;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      controls.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
     } catch {
       if (!signal.aborted) status.textContent = '洗牌失败，请重试。';
     } finally {
