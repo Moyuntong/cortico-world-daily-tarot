@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Add an independent macOS tarot overlay, local browser fallback, and shared WebUI card table.
+- Bundle the 78 public-domain 1910 Pamela-A card scans and add two themes, fan dealing, and reduced-motion 3D reveals.
+- Add structured card references, spread guidance, and the interactive table tools.
+
 
 ## 0.2.0
 

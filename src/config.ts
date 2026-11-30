@@ -3,6 +3,7 @@ import type { ConfigGroup } from 'cortico/core/types.ts';
 /** config.json 的 worlds.daily-tarot 段，默认禁用；bot 或部署可启用。 */
 export interface DailyTarotConfigSection {
   enabled: boolean;
+  theme: 'star-velvet' | 'parchment';
   /** 抽牌时是否包含逆位；热改。 */
   allowReversed: boolean;
   deckScope: 'full' | 'major-only';
@@ -13,6 +14,7 @@ export interface DailyTarotConfigSection {
 
 export const DAILY_TAROT_DEFAULTS: DailyTarotConfigSection = {
   enabled: false,
+  theme: 'star-velvet',
   allowReversed: true,
   deckScope: 'full',
   reversedRate: 0.5,
@@ -28,6 +30,9 @@ export const DAILY_TAROT_CONFIG_GROUP: ConfigGroup = {
     type: 'object',
     title: 'Daily Tarot',
     properties: {
+      'worlds.daily-tarot.theme': {
+        type: 'string', title: '牌桌主题', enum: ['star-velvet', 'parchment'], 'x-hot': true,
+      },
       'worlds.daily-tarot.deckScope': {
         type: 'string', title: '牌库范围', enum: ['full', 'major-only'], 'x-hot': true,
       },

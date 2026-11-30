@@ -1,69 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { MAJOR_ARCANA, TAROT_DECK, type TarotCard } from './deck.ts';
 
-export type SpreadId = 'daily' | 'timeline' | 'choice' | 'mind_body_spirit' | 'relationship' | 'career';
-
-export interface SpreadPosition {
-  index: number;
-  labelZh: string;
-  labelEn: string;
-}
-
-export interface SpreadSpec {
-  id: SpreadId;
-  nameZh: string;
-  nameEn: string;
-  description: string;
-  positions: readonly SpreadPosition[];
-}
-
-function spread(id: SpreadId, nameZh: string, nameEn: string, positions: [string, string][]): SpreadSpec {
-  return {
-    id, nameZh, nameEn,
-    description: positions.map(([zh]) => zh).join(' / '),
-    positions: positions.map(([labelZh, labelEn], index) => ({ index, labelZh, labelEn })),
-  };
-}
-
-export const SPREADS: Readonly<Record<SpreadId, SpreadSpec>> = {
-  daily: {
-    id: 'daily',
-    nameZh: '每日一抽',
-    nameEn: 'Daily Draw',
-    description: '单张今日指引，当天锁定第一张结果。',
-    positions: [{ index: 0, labelZh: '今日指引', labelEn: 'Daily Guidance' }],
-  },
-  timeline: {
-    id: 'timeline',
-    nameZh: '时间流牌阵',
-    nameEn: 'Timeline Spread',
-    description: '三张牌阵，依次对应过去、现在与未来。',
-    positions: [
-      { index: 0, labelZh: '过去', labelEn: 'Past' },
-      { index: 1, labelZh: '现在', labelEn: 'Present' },
-      { index: 2, labelZh: '未来', labelEn: 'Future' },
-    ],
-  },
-  choice: spread('choice', '二选一', 'Choice', [
-    ['现状', 'Current Situation'], ['选项 A 走向', 'Option A'], ['选项 B 走向', 'Option B'], ['核心建议', 'Advice'],
-  ]),
-  mind_body_spirit: spread('mind_body_spirit', '身心灵圣三角', 'Mind, Body and Spirit', [
-    ['身', 'Body'], ['心', 'Mind'], ['灵', 'Spirit'],
-  ]),
-  relationship: spread('relationship', '关系洞察', 'Relationship', [
-    ['你的视角', 'Your Perspective'], ['对方视角', 'Their Perspective'], ['关系现状', 'Relationship'], ['发展建议', 'Advice'],
-  ]),
-  career: spread('career', '事业／学业发展', 'Career or Study', [
-    ['当前基础', 'Foundation'], ['阻碍／挑战', 'Challenge'], ['助力资源', 'Resources'], ['近期走向', 'Near-term Direction'],
-  ]),
-};
-
-export const SPREAD_IDS = Object.keys(SPREADS) as SpreadId[];
-export const SPREAD_DESCRIPTION = SPREAD_IDS.map((id) => `${id}: ${SPREADS[id].description}`).join('; ');
-
-export function isSpreadId(value: unknown): value is SpreadId {
-  return typeof value === 'string' && Object.hasOwn(SPREADS, value);
-}
+import { SPREADS, type SpreadId, type SpreadSpec, type SpreadPosition } from './spread-catalog.ts';
+export { SPREADS, SPREAD_IDS, SPREAD_DESCRIPTION, isSpreadId } from './spread-catalog.ts';
+export type { SpreadId, SpreadSpec, SpreadPosition } from './spread-catalog.ts';
 
 export interface DrawnCard {
   position: SpreadPosition;

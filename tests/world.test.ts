@@ -187,3 +187,21 @@ it('牌桌按所选牌位翻牌，保存一次，并并发发送一次解牌事�
   const history = await restarted.webUi!().invoke!(panel, 'history', []) as { readings: unknown[] };
   expect(history.readings).toHaveLength(1);
 });
+
+it('lists every spread and exposes structured card reference data', async () => {
+  const world = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
+  const tools = world.tools();
+  const call = {} as ToolCallContext;
+  const list = await tools.find((tool) => tool.name === 'tarot_list_spreads')!.handler({}, call);
+  expect(list).toContain('关系洞察（relationship，4 张）');
+  expect(list).toContain('对方视角：从互动迹象推想');
+  for (const card of TAROT_DECK) {
+    expect(CARD_MEANINGS[card.id]).toMatchObject({
+      element: expect.any(String),
+      numerology: expect.any(String),
+      symbolism: expect.arrayContaining([expect.any(String)]),
+    });
+  }
+  const image = await world.webUi!().invoke!('tarot-table', 'card-image', ['major-00']);
+  expect(image).toMatchObject({ $binary: { mime: 'image/jpeg', base64: expect.stringMatching(/^\/9j\//) } });
+});

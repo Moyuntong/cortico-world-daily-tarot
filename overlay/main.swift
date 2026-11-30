@@ -1,0 +1,78 @@
+import AppKit
+import WebKit
+
+final class TarotPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSWindowDelegate {
+    let url: URL
+    var window: NSWindow?
+    var ready = false
+
+    init(url: URL) { self.url = url }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.add(self, name: "tarot")
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = self
+        view.setValue(false, forKey: "drawsBackground")
+        let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 960, height: 720)
+        let bounds = NSRect(x: 0, y: 0, width: min(960, screen.width), height: min(740, screen.height))
+        let panel = TarotPanel(contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.level = .floating
+        panel.hasShadow = false
+        panel.isMovableByWindowBackground = true
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        panel.delegate = self
+        panel.contentView = view
+        panel.center()
+        window = panel
+        view.load(URLRequest(url: url))
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        exit(EXIT_FAILURE)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        exit(EXIT_FAILURE)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let next = action.request.url
+        decisionHandler(next?.scheme == url.scheme && next?.host == url.host && next?.port == url.port ? .allow : .cancel)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.host == url.host,
+              message.frameInfo.securityOrigin.port == url.port,
+              let command = message.body as? String else { return }
+        if command == "ready", !ready {
+            ready = true
+            window?.makeKeyAndOrderFront(nil)
+            print("READY")
+            fflush(stdout)
+        } else if command == "close" {
+            NSApp.terminate(nil)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
+}
+
+guard CommandLine.arguments.count == 2,
+      let url = URL(string: CommandLine.arguments[1]),
+      url.scheme == "http", url.host == "127.0.0.1" else { exit(EXIT_FAILURE) }
+let app = NSApplication.shared
+let delegate = Overlay(url: url)
+app.setActivationPolicy(.accessory)
+app.delegate = delegate
+app.run()

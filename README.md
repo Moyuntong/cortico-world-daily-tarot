@@ -4,13 +4,15 @@
 
 ## 使用
 
-启用 `daily-tarot` World 后，可让桌宠抽牌，或在 WebUI 的 Daily Tarot 页打开「塔罗牌桌」。选择牌阵、洗牌，按提示点击网格中的牌背。翻完后，牌桌保存结果并请求桌宠在主聊天解牌。「抽牌日历与历史」显示每月的每日一抽，点日期可回看当天所有已完成的牌阵。
+启用 `daily-tarot` World 后，可让桌宠抽牌，或在 WebUI 的 Daily Tarot 页打开「塔罗牌桌」。也可以在聊天里指定牌阵并让桌宠打开独立的塔罗箱庭。选择牌阵、洗牌，按提示点击扇形中的牌背。翻完后，牌桌保存结果并请求桌宠在主聊天解牌。「抽牌日历与历史」显示每月的每日一抽，点日期可回看当天所有已完成的牌阵。
 
 | 工具 | 用途 |
 | --- | --- |
 | `tarot_today` | 获取当前塔罗日期锁定的单张牌 |
 | `tarot_draw` | 抽取 `daily`（每日一抽）、`timeline`（过去／现在／未来）、`choice`（二选一）、`mind_body_spirit`（身心灵）、`relationship`（关系洞察）或 `career`（事业／学业）。可附 `question` |
 | `tarot_card_info` | 按牌 ID 或中英文牌名查看韦特意象与释义 |
+| `tarot_list_spreads` | 列出牌阵、适用场景、张数和每个牌位的用途 |
+| `tarot_open_table` | 打开独立箱庭，可附 `question`。浮窗不可用时尝试系统浏览器 |
 | `tarot_history` | 按 `date`（YYYY-MM-DD）查询，或查看最近 `limit` 条。无日期时默认 10 条，显式条数可设 1–100 |
 
 ## 配置
@@ -19,6 +21,7 @@
 
 | 配置 | 默认值 | 用途 |
 | --- | --- | --- |
+| `theme` | `star-velvet` | 暗夜星绒，或以 `parchment` 切换为复古羊皮纸 |
 | `deckScope` | `full` | 完整 78 张，或以 `major-only` 使用 22 张大阿卡纳 |
 | `reversedRate` | `0.5` | 0–1 的逆位概率 |
 | `allowReversed` | `true` | 兼容旧版。设为 `false` 时全部为正位 |
@@ -26,6 +29,15 @@
 | `readingStyle` | `gentle` | 温柔疗愈（`gentle`）、客观直白（`objective`）、简短金句（`concise`） |
 
 每日一抽与已完成的牌阵写入本机 `dataDir/daily-tarot-state.json`。旧版锁定牌在加载时并入对应日期的历史。工具抽牌时附带的问题也会保存在本地记录中。
+
+## 箱庭与资料
+
+箱庭服务在打开牌桌时绑定 `127.0.0.1` 随机端口。macOS 有 Swift 命令行工具时，首次打开会编译透明的 AppKit/WKWebView 小助手，编译需要几秒。浮窗贴在桌面上方，翻完牌并发送解牌事件后自动淡出。可用牌桌「关闭」按钮或 Esc 退出。无法打开浮窗时，工具会返回有效期为 30 分钟的本机链接并尝试打开浏览器。WebUI 牌桌同样可用。
+
+牌图由 Pamela Colman Smith 绘制，使用Wikimedia Commons 标注为 1910 年 Pamela-A 版的公版扫描，安装包内包含全部 78 张 JPEG。中文优先使用系统已有的 Noto Serif SC 或霞鹜文楷，英文字体优先使用 Cinzel，缺少字体时使用系统后备字体。运行时无需下载。
+
+- [78 张牌图来源](assets/cards/SOURCES.md)
+- [韦特—史密斯塔罗参考](docs/tarot-reference.md)
 
 ## 开发与验证
 

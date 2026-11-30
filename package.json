@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-daily-tarot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Local Rider-Waite tarot World for Cortico with six spreads, history and an interactive card table",
   "license": "MIT",
@@ -28,12 +28,15 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "describe.json"
+    "describe.json",
+    "assets",
+    "docs",
+    "overlay"
   ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.web.json",
-    "build": "esbuild src/webui/client.ts --bundle --format=esm --platform=browser --outfile=dist/webui.js",
+    "build": "esbuild webui=src/webui/client.ts overlay=src/webui/overlay-client.ts --bundle --format=esm --platform=browser --outdir=dist",
     "prepack": "pnpm build"
   },
   "devDependencies": {
@@ -42,6 +45,10 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "@types/ws": "8.18.2"
+  },
+  "dependencies": {
+    "ws": "8.23.1"
   }
 }

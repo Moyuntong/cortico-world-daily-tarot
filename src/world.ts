@@ -7,6 +7,8 @@ import type { ToolDef, World, WorldHost, WorldWebUiDecl } from 'cortico/core/typ
 import { nowIso } from 'cortico/core/util.ts';
 import { DAILY_TAROT_CONFIG_GROUP, type DailyTarotConfigSection } from './config.ts';
 import { findTarotCard, type TarotCard } from './deck.ts';
+import { describePosition } from './spread-catalog.ts';
+import { isCardId, loadCardImage, TarotOverlay } from './overlay.ts';
 import { CARD_MEANINGS } from './meanings.ts';
 import { drawFromDeck, effectiveReversedRate, formatDrawnReading, isSpreadId, orientCard, shuffledDeck, SPREADS, SPREAD_DESCRIPTION, SPREAD_IDS, type DrawnCard, type DrawOptions, type SpreadId } from './spreads.ts';
 
@@ -39,6 +41,9 @@ interface PanelDraw {
   options: DrawOptions;
   selected: Map<number, DrawnCard>;
   reading?: Reading;
+  question?: string;
+  deferSave?: boolean;
+  saved?: boolean;
   delivery?: Promise<unknown>;
 }
 
@@ -120,12 +125,33 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       },
     },
   },
+  {
+    name: 'tarot_list_spreads',
+    description: 'List the available tarot spreads with their card count, use cases, and position explanations.',
+    tags: ['read'],
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'tarot_open_table',
+    description: 'Open a local interactive tarot table for the operator to choose their own cards. Does not draw any cards.',
+    tags: ['write'],
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        spread: { type: 'string', enum: SPREAD_IDS, description: SPREAD_DESCRIPTION },
+        question: { type: 'string', maxLength: 1000 },
+      },
+      required: ['spread'],
+    },
+  },
 ];
 
 export class DailyTarotWorld implements World {
   readonly id = 'daily-tarot';
   private state: PersistedState;
   private host?: WorldHost;
+  private overlay?: TarotOverlay;
   private readonly drafts = new Map<string, PanelDraw>();
 
   constructor(private readonly opts: DailyTarotWorldOptions) {
@@ -161,6 +187,29 @@ export class DailyTarotWorld implements World {
         const results = date && args.limit === undefined ? history : history.slice(-limit);
         return results.reverse().map((reading) => this.format(reading)).join('\n\n') || '没有抽牌记录。';
       },
+    }, {
+      ...DAILY_TAROT_TOOL_DECLS[4],
+      handler: async () => SPREAD_IDS.map((id) => {
+        const spread = SPREADS[id];
+        const positions = spread.positions.map(({ index, labelZh }) =>
+          `  ${index + 1}. ${labelZh}：${describePosition(id, index)}`).join('\n');
+        return `${spread.nameZh}（${id}，${spread.positions.length} 张） · ${spread.use}\n${positions}`;
+      }).join('\n\n'),
+    }, {
+      ...DAILY_TAROT_TOOL_DECLS[5],
+      handler: async ({ spread, question }) => {
+        if (!isSpreadId(spread)) return { text: '请先选择有效牌阵。', failed: true };
+        if (!this.overlay) return { text: '箱庭未就绪，可使用 WebUI 牌桌。', failed: true };
+        try {
+          const topic = typeof question === 'string' ? question.trim().slice(0, 1000) : undefined;
+          const { url, mode } = await this.overlay.open(spread, topic);
+          if (mode === 'overlay') return '塔罗箱庭已打开，等待操作者选牌。';
+          const status = mode === 'browser' ? '已尝试打开系统浏览器' : '请手动打开牌桌';
+          return `${status}：${url}（本机链接，30 分钟内有效）`;
+        } catch {
+          return { text: '无法启动箱庭服务，可使用 WebUI 牌桌。', failed: true };
+        }
+      },
     }];
   }
 
@@ -193,10 +242,16 @@ export class DailyTarotWorld implements World {
 
   async start(host: WorldHost): Promise<void> {
     this.host = host;
+    this.overlay = new TarotOverlay(
+      (method, args) => this.invokePanel(method, args, true),
+      () => this.theme(),
+    );
   }
 
   async stop(): Promise<void> {
     this.host = undefined;
+    await this.overlay?.close();
+    this.overlay = undefined;
     this.drafts.clear();
   }
 
@@ -270,7 +325,15 @@ export class DailyTarotWorld implements World {
     return this.format(reading, Boolean(existing));
   }
 
-  private async invokePanel(method: string, [first, second]: unknown[]): Promise<unknown> {
+  private theme(): string {
+    return this.opts.cfg.theme === 'parchment' ? 'parchment' : 'star-velvet';
+  }
+
+  private async invokePanel(method: string, [first, second]: unknown[], overlay = false): Promise<unknown> {
+    if (method === 'settings') return { theme: this.theme() };
+    if (method === 'card-image' && isCardId(first)) {
+      return { $binary: { mime: 'image/jpeg', base64: (await loadCardImage(first)).toString('base64') } };
+    }
     if (method === 'history') {
       const date = this.todayDate();
       const month = first ?? date.slice(0, 7);
@@ -285,7 +348,11 @@ export class DailyTarotWorld implements World {
       const token = randomUUID();
       const deck = shuffledDeck(options);
       if (this.drafts.size >= 64) this.drafts.delete(this.drafts.keys().next().value!);
-      this.drafts.set(token, { date, spread: first, deck, options, selected: new Map() });
+      this.drafts.set(token, {
+        date, spread: first, deck, options, selected: new Map(),
+        question: typeof second === 'string' ? second.trim().slice(0, 1000) || undefined : undefined,
+        deferSave: overlay && first !== 'daily',
+      });
       return {
         token, size: first === 'daily' && this.state.dailyByDate[date] ? 1 : deck.length,
         positions: SPREADS[first].positions,
@@ -310,14 +377,20 @@ export class DailyTarotWorld implements World {
       if (complete) {
         const reading: Reading = {
           date: draft.date, spread: draft.spread, cards: [...draft.selected.values(), card],
+          question: draft.question,
         };
-        if (!locked) this.saveReading(reading);
+        if (!locked && !draft.deferSave) this.saveReading(reading);
+        draft.saved = Boolean(locked) || !draft.deferSave;
         draft.reading = reading;
       }
       draft.selected.set(second, card);
       return { card, complete };
     }
     if (method === 'publish' && draft.reading && this.host) {
+      if (!draft.saved) {
+        this.saveReading(draft.reading);
+        draft.saved = true;
+      }
       draft.delivery ??= this.host.pushEvent({
         type: READING_COMPLETED,
         ts: nowIso(this.opts.timezone),
@@ -385,6 +458,8 @@ export class DailyTarotWorld implements World {
           `${card.nameZh} (${card.nameEn}) [${card.id} | ${arcanaLabel}]`,
         ];
         if (meaning) {
+          lines.push(`元素: ${meaning.element} | 数字／阶位: ${meaning.numerology}`);
+          lines.push(`视觉符号: ${meaning.symbolism.join('、')}`);
           lines.push(`牌面意象: ${meaning.imagery}`);
           lines.push(`正位 (${card.uprightKeywords.join('、')}): ${meaning.upright}`);
           lines.push(`逆位 (${card.reversedKeywords.join('、')}): ${meaning.reversed}`);

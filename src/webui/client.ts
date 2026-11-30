@@ -1,5 +1,6 @@
 import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
-import type { DrawnCard, SpreadPosition } from '../spreads.ts';
+import type { DrawnCard } from '../spreads.ts';
+import { SPREADS, SPREAD_IDS, type SpreadId, type SpreadPosition } from '../spread-catalog.ts';
 import './style.css';
 
 interface Table {
@@ -14,45 +15,92 @@ interface History {
   readings: { date: string; cards: DrawnCard[]; spread: string; question?: string }[];
 }
 
-const spreads = {
-  daily: '每日一抽',
-  timeline: '时间流',
-  choice: '二选一',
-  mind_body_spirit: '身心灵圣三角',
-  relationship: '关系洞察',
-  career: '事业／学业',
-};
+export interface TableContext {
+  root: HTMLElement;
+  signal: AbortSignal;
+  invoke<T = unknown>(method: string, args?: unknown[]): Promise<T>;
+  cardImage(id: string): Promise<string>;
+  watchTheme(callback: (theme: string) => void): void;
+}
+
+interface TableOptions {
+  spread?: SpreadId;
+  question?: string;
+  close?: () => void;
+  onComplete?: () => void;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function makeButton(label: string, primary = false): HTMLButtonElement {
+  const node = element('button', primary ? 'tarot-button tarot-primary' : 'tarot-button', label);
+  node.type = 'button';
+  return node;
+}
 
 function cardLabel(card: DrawnCard): string {
   return `${card.nameZh} · ${card.orientation === 'reversed' ? '逆位' : '正位'}`;
 }
 
-function mount(ctx: WebUiPanelContext): void {
-  const { ui, signal } = ctx;
-  const table = ui.sheet({ title: '塔罗牌桌' });
-  const archive = ui.sheet({ title: '抽牌日历与历史' });
-  const spread = ui.select({
-    value: 'daily',
-    options: Object.entries(spreads).map(([value, label]) => ({ value, label })),
+export function mountTable(ctx: TableContext, options: TableOptions = {}): void {
+  const { signal } = ctx;
+  const root = element('div', 'daily-tarot');
+  root.dataset.theme = 'star-velvet';
+  ctx.watchTheme((theme) => { root.dataset.theme = theme; });
+  const table = element('section', 'tarot-section');
+  const archive = element('section', 'tarot-section');
+  const header = element('header', 'tarot-header');
+  header.append(element('h2', null, '塔罗箱庭'));
+  if (options.close) {
+    const close = makeButton('关闭');
+    close.addEventListener('click', options.close, { signal });
+    header.append(close);
+  }
+  table.append(header);
+  if (options.question) table.append(element('p', 'tarot-question', options.question));
+  const choices = element('div', 'tarot-choices');
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-label', '选择牌阵');
+  let spread = options.spread ?? 'daily';
+  const spreadButtons = SPREAD_IDS.map((id) => {
+    const spec = SPREADS[id];
+    const choice = makeButton(spec.nameZh);
+    choice.dataset.spread = id;
+    choice.setAttribute('aria-pressed', String(id === spread));
+    choice.append(element('small', null, `${spec.positions.length} 张 · ${spec.use}`));
+    choices.append(choice);
+    return choice;
   });
-  const shuffle = ui.button('洗牌', { variant: 'primary' });
-  const retry = ui.button('重试发送解牌请求');
+  const shuffle = makeButton('洗牌', true);
+  const retry = makeButton('重试发送解牌请求');
   retry.hidden = true;
-  const controls = ui.actions();
-  controls.append(ui.field('牌阵', spread), shuffle, retry);
-  const status = ui.h('p', null, '选择牌阵后洗牌。');
+  const controls = element('div', 'tarot-controls');
+  controls.append(shuffle, retry);
+  const status = element('p', 'tarot-status', '选择牌阵后洗牌。');
   status.setAttribute('role', 'status');
-  const board = ui.h('div', 'daily-tarot-board');
-  table.body.append(controls, status, board);
+  const board = element('div', 'daily-tarot-board');
+  const results = element('div', 'tarot-results');
+  const stage = element('div', 'tarot-stage');
+  stage.append(board, results);
+  table.append(choices, controls, status, stage);
+  root.append(table);
+  ctx.root.append(root);
 
-  const month = ui.h('input', 'field');
+  const month = element('input', 'tarot-month');
   month.type = 'month';
-  const calendar = ui.h('div', 'daily-tarot-calendar');
-  const records = ui.h('div', 'daily-tarot-records');
-  const historyStatus = ui.h('p');
+  const calendar = element('div', 'daily-tarot-calendar');
+  const records = element('div', 'daily-tarot-records');
+  const historyStatus = element('p');
   historyStatus.setAttribute('role', 'status');
-  archive.body.append(ui.field('月份', month), historyStatus, calendar, records);
-  ctx.root.append(table.el, archive.el);
+  const monthLabel = element('label', null, '月份 ');
+  monthLabel.append(month);
+  archive.append(element('h2', null, '抽牌日历与历史'), monthLabel, historyStatus, calendar, records);
+  if (!options.close) root.append(archive);
 
   let current: Table | undefined;
   let revealed = 0;
@@ -65,20 +113,20 @@ function mount(ctx: WebUiPanelContext): void {
   function showRecords(): void {
     if (!history) return;
     const entries = history.readings.filter((entry) => !selectedDate || selectedDate === entry.date);
-    records.replaceChildren(ui.h('h4', null, selectedDate ?? '本月记录'));
+    records.replaceChildren(element('h4', null, selectedDate ?? '本月记录'));
     if (selectedDate) {
-      const clear = ui.button('查看整月');
+      const clear = makeButton('查看整月');
       clear.dataset.clearDate = '';
       records.append(clear);
     }
-    if (!entries.length) records.append(ui.placeholder('暂无抽牌记录'));
+    if (!entries.length) records.append(element('p', null, '暂无抽牌记录'));
     for (const entry of entries) {
-      const item = ui.h('article');
-      item.append(ui.h('strong', null, `${entry.date} · ${spreads[entry.spread as keyof typeof spreads]}`));
-      if (entry.question) item.append(ui.h('p', null, entry.question));
-      const cards = ui.h('ul');
+      const item = element('article');
+      item.append(element('strong', null, `${entry.date} · ${SPREADS[entry.spread as SpreadId]?.nameZh ?? entry.spread}`));
+      if (entry.question) item.append(element('p', null, entry.question));
+      const cards = element('ul');
       for (const card of entry.cards) {
-        cards.append(ui.h('li', null, `${card.position.labelZh} · ${cardLabel(card)}`));
+        cards.append(element('li', null, `${card.position.labelZh} · ${cardLabel(card)}`));
       }
       item.append(cards);
       records.append(item);
@@ -92,20 +140,20 @@ function mount(ctx: WebUiPanelContext): void {
       if (signal.aborted || request !== historyRequest) return;
       history = result;
       month.value = result.month;
-      calendar.replaceChildren(...['日', '一', '二', '三', '四', '五', '六'].map((day) => ui.h('span', null, day)));
+      calendar.replaceChildren(...['日', '一', '二', '三', '四', '五', '六'].map((day) => element('span', null, day)));
       const start = new Date(`${result.month}-01T00:00:00Z`);
       const end = new Date(start);
       end.setUTCMonth(end.getUTCMonth() + 1, 0);
-      for (let i = 0; i < start.getUTCDay(); i++) calendar.append(ui.h('span'));
+      for (let i = 0; i < start.getUTCDay(); i++) calendar.append(element('span'));
       const daily = new Map(result.readings.filter((entry) => entry.spread === 'daily').map((entry) => [entry.date, entry.cards[0]]));
       for (let i = 1; i <= end.getUTCDate(); i++) {
         const date = `${result.month}-${String(i).padStart(2, '0')}`;
         const card = daily.get(date);
-        const day = ui.button(String(i));
+        const day = makeButton(String(i));
         day.dataset.date = date;
         day.setAttribute('aria-label', card ? `${date} ${cardLabel(card)}` : date);
         if (date === result.date) day.setAttribute('aria-current', 'date');
-        if (card) day.append(ui.h('span', null, cardLabel(card)));
+        if (card) day.append(element('span', null, cardLabel(card)));
         calendar.append(day);
       }
       historyStatus.textContent = '';
@@ -117,7 +165,8 @@ function mount(ctx: WebUiPanelContext): void {
 
   function setBusy(value: boolean): void {
     busy = value;
-    spread.disabled = shuffle.disabled = retry.disabled = value;
+    shuffle.disabled = retry.disabled = value;
+    for (const choice of spreadButtons) choice.disabled = value;
     for (const button of board.querySelectorAll('button')) {
       button.disabled = value || finished || button.dataset.revealed === 'true';
     }
@@ -130,6 +179,7 @@ function mount(ctx: WebUiPanelContext): void {
       if (signal.aborted) return;
       retry.hidden = true;
       status.textContent = '已请求桌宠在主聊天解牌。';
+      options.onComplete?.();
     } catch {
       if (signal.aborted) return;
       retry.hidden = false;
@@ -140,19 +190,31 @@ function mount(ctx: WebUiPanelContext): void {
   shuffle.addEventListener('click', async () => {
     setBusy(true);
     try {
-      const next = await ctx.invoke<Table>('shuffle', [spread.value]);
+      const next = await ctx.invoke<Table>('shuffle', [spread]);
       if (signal.aborted) return;
       current = next;
       revealed = 0;
       finished = false;
       retry.hidden = true;
       board.replaceChildren();
-      for (let index = 0; index < next.size; index++) {
-        const button = ui.h('button', 'daily-tarot-card', '✦');
-        button.type = 'button';
-        button.dataset.index = String(index);
-        button.setAttribute('aria-label', `翻开第 ${index + 1} 张牌背`);
-        board.append(button);
+      results.replaceChildren();
+      // Three shallow, overlapping fans keep every one of the 78 positions selectable.
+      const rowSize = 26;
+      for (let start = 0; start < next.size; start += rowSize) {
+        const count = Math.min(rowSize, next.size - start);
+        const fan = element('div', 'tarot-fan');
+        for (let offset = 0; offset < count; offset++) {
+          const index = start + offset;
+          const button = element('button', 'daily-tarot-card', '✦');
+          button.type = 'button';
+          button.dataset.index = String(index);
+          const fraction = count === 1 ? 0 : offset / (count - 1) * 2 - 1;
+          button.style.setProperty('--offset', String(fraction));
+          button.style.setProperty('--arc', String(fraction ** 2));
+          button.setAttribute('aria-label', `翻开第 ${index + 1} 张牌背`);
+          fan.append(button);
+        }
+        board.append(fan);
       }
       status.textContent = `请选择 ${next.positions.length} 张牌 · ${next.positions[0].labelZh}`;
     } catch {
@@ -162,10 +224,15 @@ function mount(ctx: WebUiPanelContext): void {
     }
   }, { signal });
 
-  spread.addEventListener('change', () => {
+  choices.addEventListener('click', (event) => {
+    const selected = (event.target as Element).closest<HTMLButtonElement>('[data-spread]');
+    if (!selected || selected.dataset.spread === spread || busy) return;
+    spread = selected.dataset.spread as SpreadId;
+    for (const choice of spreadButtons) choice.setAttribute('aria-pressed', String(choice === selected));
     current = undefined;
     retry.hidden = true;
     board.replaceChildren();
+    results.replaceChildren();
     status.textContent = '点击洗牌开始。';
   }, { signal });
 
@@ -179,16 +246,31 @@ function mount(ctx: WebUiPanelContext): void {
       );
       if (signal.aborted) return;
       button.dataset.revealed = 'true';
-      const face = ui.h('span', 'daily-tarot-face', card.nameZh);
-      face.dataset.orientation = card.orientation;
       button.setAttribute('aria-label', `${card.position.labelZh} · ${cardLabel(card)}`);
-      button.replaceChildren(face, ui.h('small', null, card.position.labelZh),
-        ui.h('small', null, card.orientation === 'reversed' ? '逆位' : '正位'));
+      const result = element('figure', 'tarot-result');
+      const scene = element('div', 'tarot-flip-scene');
+      const flip = element('div', 'tarot-flip');
+      flip.append(element('div', 'tarot-flip-back', '✦'));
+      const front = element('div', 'tarot-flip-front');
+      const img = element('img');
+      img.alt = card.nameEn;
+      img.dataset.orientation = card.orientation;
+      front.append(img);
+      flip.append(front);
+      scene.append(flip);
+      const caption = element('figcaption');
+      caption.append(element('small', null, card.position.labelZh), element('strong', null, card.nameZh),
+        element('span', 'tarot-orientation', card.orientation === 'reversed' ? '逆位' : '正位'));
+      result.append(scene, caption);
+      results.append(result);
+      void ctx.cardImage(card.cardId).then((src) => { if (!signal.aborted) img.src = src; }).catch(() => {
+        if (!signal.aborted) front.replaceChildren(element('span', null, '牌图暂不可用'));
+      });
       revealed += 1;
       finished = complete;
       if (complete) {
         status.textContent = '翻牌完成，正在发送解牌请求。';
-        void loadHistory();
+        if (!options.close) void loadHistory();
         await publish();
       } else {
         status.textContent = `下一张 · ${current.positions[revealed].labelZh}`;
@@ -221,7 +303,47 @@ function mount(ctx: WebUiPanelContext): void {
     selectedDate = undefined;
     showRecords();
   }, { signal });
-  void loadHistory();
+  if (!options.close) void loadHistory();
+}
+
+function mount(ctx: WebUiPanelContext): void {
+  const images = new Map<string, Promise<string>>();
+  const urls = new Set<string>();
+  ctx.signal.addEventListener('abort', () => {
+    for (const url of urls) URL.revokeObjectURL(url);
+  }, { once: true });
+
+  mountTable({
+    root: ctx.root,
+    signal: ctx.signal,
+    invoke: (method, args) => ctx.invoke(method, args),
+    cardImage(id) {
+      let pending = images.get(id);
+      if (!pending) {
+        pending = ctx.invokeBinary('card-image', [id]).then((blob) => {
+          if (ctx.signal.aborted) throw new Error('Panel closed');
+          const url = URL.createObjectURL(blob);
+          urls.add(url);
+          return url;
+        }).catch((error) => {
+          images.delete(id);
+          throw error;
+        });
+        images.set(id, pending);
+      }
+      return pending;
+    },
+    watchTheme(callback) {
+      const refresh = async () => {
+        try {
+          const settings = await ctx.invoke<{ theme: string }>('settings');
+          if (!ctx.signal.aborted) callback(settings.theme);
+        } catch { /* Keep the last theme while the connection is unavailable. */ }
+      };
+      void refresh();
+      ctx.interval(() => { void refresh(); }, 2000);
+    },
+  });
 }
 
 export default { panels: { 'tarot-table': { mount } } } satisfies WebUiClientBundle;

@@ -24,6 +24,14 @@ export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
         zh: '从配置的韦特牌库抽牌并存档，支持每日一抽、时间流、二选一、身心灵、关系及事业／学业牌阵。',
         en: 'Draws and saves a daily, timeline, choice, mind/body/spirit, relationship, or career/study reading.',
       },
+      tarot_list_spreads: {
+        zh: '列出所有可用牌阵、牌数、适用场景与牌位解释。',
+        en: 'Lists all spreads, card counts, use cases, and position meanings.',
+      },
+      tarot_open_table: {
+        zh: '打开本机透明抽牌箱庭，供操作者亲自选牌。窗口不可用时尝试浏览器。',
+        en: 'Opens the local interactive tarot table, with a browser fallback.',
+      },
       tarot_history: {
         zh: '按抽牌日期或最近条数查看本地记录。',
         en: 'Reads local tarot history by date or recent count.',
