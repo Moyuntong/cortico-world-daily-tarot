@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolCallContext } from 'cortico/core/types.ts';
@@ -31,7 +31,7 @@ describe('Daily Tarot World', () => {
     expect(ids.size).toBe(78);
   });
 
-  it('start/stop 正常执行且第一版不主动推送事件', async () => {
+  it('start/stop 正常执行且启动时不主动推送事件', async () => {
     const world = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
     const host = new FakeHost();
     await world.start(host);
@@ -96,7 +96,7 @@ describe('Daily Tarot World', () => {
     const drawTool = world.tools().find((t) => t.name === 'tarot_draw')!;
     const result = await drawTool.handler({ spread: 'unknown' }, {} as ToolCallContext);
     expect(result).toEqual({
-      text: '不支持的牌阵 "unknown"，可用牌阵：daily、timeline。',
+      text: '不支持的牌阵 "unknown"，可用牌阵：daily、timeline、choice、mind_body_spirit、relationship、career。',
       failed: true,
     });
   });
@@ -130,4 +130,60 @@ describe('Daily Tarot World', () => {
     const missing = await infoTool.handler({ card: '不存在的牌' }, call);
     expect(missing).toMatchObject({ failed: true });
   });
+});
+
+it('兼容旧版每日锁定，并按 World 时区的刷新小时切换日期', async () => {
+  const ctx = fakeWorldContext(DAILY_TAROT, { scratchDir });
+  const date = '2026-11-28';
+  const card = { position: { index: 0, labelZh: '今日指引' }, nameZh: '愚者', orientation: 'upright', keywords: [] };
+  writeFileSync(join(ctx.dataDir!, 'daily-tarot-state.json'), JSON.stringify({ daily: { date, card } }));
+  ctx.persist({ dailyResetHour: 4 });
+  const world = DAILY_TAROT.create({ ...ctx, timezone: 'Asia/Shanghai' });
+  const today = world.tools().find((tool) => tool.name === 'tarot_today')!;
+  const history = world.tools().find((tool) => tool.name === 'tarot_history')!;
+  const call = {} as ToolCallContext;
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-11-28T19:59:59Z'));
+    expect(await today.handler({}, call)).toContain('同一张牌');
+    vi.setSystemTime(new Date('2026-11-28T20:00:00Z'));
+    expect(await today.handler({}, call)).toContain('日期: 2026-11-29');
+    expect(await history.handler({ date }, call)).toContain('愚者');
+    expect(await history.handler({ limit: 1 }, call)).toContain('日期: 2026-11-29');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('牌桌按所选牌位翻牌，保存一次，并并发发送一次解牌事件', async () => {
+  const ctx = fakeWorldContext(DAILY_TAROT, { scratchDir });
+  const world = DAILY_TAROT.create(ctx);
+  ctx.persist({ deckScope: 'major-only', reversedRate: 1 });
+  const host = new FakeHost();
+  await world.start(host);
+  const invoke = world.webUi!().invoke!;
+  const panel = 'tarot-table';
+  const { token, size } = await invoke(panel, 'shuffle', ['choice']) as { token: string; size: number };
+  expect(size).toBe(22);
+  await expect(invoke(panel, 'publish', [token])).rejects.toThrow();
+  const ids = new Set<string>();
+  for (const index of [7, 4, 12, 2]) {
+    const result = await invoke(panel, 'reveal', [token, index]) as {
+      card: { cardId: string; orientation: string };
+      complete: boolean;
+    };
+    expect(result.card.cardId).toMatch(/^major-/);
+    expect(result.card.orientation).toBe('reversed');
+    expect(result.complete).toBe(index === 2);
+    expect(await invoke(panel, 'reveal', [token, index])).toEqual(result);
+    ids.add(result.card.cardId);
+  }
+  expect(ids.size).toBe(4);
+  await Promise.all([invoke(panel, 'publish', [token]), invoke(panel, 'publish', [token])]);
+  expect(host.events).toHaveLength(1);
+  expect(host.events[0]).toMatchObject({ type: 'daily-tarot.reading-completed' });
+  expect(host.pushOpts[0]).toEqual({ trigger: 'flush' });
+  const restarted = DAILY_TAROT.create(ctx);
+  const history = await restarted.webUi!().invoke!(panel, 'history', []) as { readings: unknown[] };
+  expect(history.readings).toHaveLength(1);
 });

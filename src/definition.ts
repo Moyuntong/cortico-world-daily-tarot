@@ -1,6 +1,6 @@
 import { describeTools, type WorldDefinition } from 'cortico/world.ts';
 import { DAILY_TAROT_DEFAULTS, type DailyTarotConfigSection } from './config.ts';
-import { DAILY_TAROT_TOOL_DECLS, DailyTarotWorld } from './world.ts';
+import { DAILY_TAROT_TOOL_DECLS, DailyTarotWorld, READING_COMPLETED } from './world.ts';
 
 export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
   id: 'daily-tarot',
@@ -21,14 +21,25 @@ export const DAILY_TAROT: WorldDefinition<DailyTarotConfigSection> = {
         en: "Returns today's locked Daily Tarot card (draws on first call of the day).",
       },
       tarot_draw: {
-        zh: '使用完整 78 张韦特塔罗牌阵抽牌，支持每日一抽（daily）与时间流牌阵（timeline：过去/现在/未来）。',
-        en: 'Draws from the 78-card Rider-Waite deck using "daily" or "timeline" (Past/Present/Future) spread.',
+        zh: '从配置的韦特牌库抽牌并存档，支持每日一抽、时间流、二选一、身心灵、关系及事业／学业牌阵。',
+        en: 'Draws and saves a daily, timeline, choice, mind/body/spirit, relationship, or career/study reading.',
+      },
+      tarot_history: {
+        zh: '按抽牌日期或最近条数查看本地记录。',
+        en: 'Reads local tarot history by date or recent count.',
       },
       tarot_card_info: {
         zh: '按牌 ID 或中英文牌名按需查询某张韦特塔罗的经典画面意象与正逆位精简释义。',
         en: 'Looks up Rider-Waite imagery and upright/reversed meanings for a specific card on demand.',
       },
     }),
-    events: [],
+    events: [{
+      type: READING_COMPLETED,
+      description: {
+        zh: '操作者在牌桌翻完牌阵，请在主聊天解牌。',
+        en: 'The operator finished revealing a spread and requests a reading in chat.',
+      },
+      trigger: 'flush',
+    }],
   },
 };

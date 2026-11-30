@@ -1,13 +1,14 @@
-/** 每日塔罗 World：78 张韦特塔罗牌库、每日一抽（当天锁定）与时间流牌阵（过去/现在/未来）。 */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+/** 每日塔罗 World 的工具、选牌面板与本地状态。 */
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ToolDef, World, WorldHost, WorldWebUiDecl } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';
 import { DAILY_TAROT_CONFIG_GROUP, type DailyTarotConfigSection } from './config.ts';
-import { findTarotCard } from './deck.ts';
+import { findTarotCard, type TarotCard } from './deck.ts';
 import { CARD_MEANINGS } from './meanings.ts';
-import { drawFromDeck, formatDrawnReading, SPREADS, type DrawnCard, type SpreadId } from './spreads.ts';
+import { drawFromDeck, effectiveReversedRate, formatDrawnReading, isSpreadId, orientCard, shuffledDeck, SPREADS, SPREAD_DESCRIPTION, SPREAD_IDS, type DrawnCard, type DrawOptions, type SpreadId } from './spreads.ts';
 
 const ENV_PROMPT_FILE = fileURLToPath(new URL('./ENV_PROMPT.md', import.meta.url));
 const STATE_FILENAME = 'daily-tarot-state.json';
@@ -17,9 +18,35 @@ interface DailyLockRecord {
   card: DrawnCard;
 }
 
-interface PersistedState {
-  daily?: DailyLockRecord;
+export const READING_COMPLETED = 'daily-tarot.reading-completed';
+
+interface Reading {
+  date: string;
+  spread: SpreadId;
+  cards: DrawnCard[];
+  question?: string;
 }
+
+interface PersistedState {
+  dailyByDate: Record<string, DrawnCard>;
+  readings: Reading[];
+}
+
+interface PanelDraw {
+  date: string;
+  spread: SpreadId;
+  deck: TarotCard[];
+  options: DrawOptions;
+  selected: Map<number, DrawnCard>;
+  reading?: Reading;
+  delivery?: Promise<unknown>;
+}
+
+const READING_STYLES = {
+  gentle: '温柔疗愈：用共情的语气与温和的建议。',
+  objective: '客观直白：清楚区分牌意、推测和建议。',
+  concise: '简短金句：用少量句子给出核心牌意和行动提示。',
+};
 
 export interface DailyTarotWorldOptions {
   /** `worlds.daily-tarot` 的活引用。 */
@@ -33,7 +60,7 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   {
     name: 'tarot_today',
     description:
-      "Get today's locked Daily Tarot card from the 78-card Rider-Waite deck. Draws and locks the first card if not yet drawn today; returns the same locked card on subsequent calls today.",
+      "Get today's locked Daily Tarot card from the configured Rider-Waite deck. Draws and locks the first card if not yet drawn today; returns the same locked card on subsequent calls today.",
     tags: ['read'],
     parameters: {
       type: 'object',
@@ -44,7 +71,7 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   {
     name: 'tarot_draw',
     description:
-      'Draw tarot cards from the 78-card Rider-Waite deck. Supports "daily" (single card locked for today) and "timeline" (3-card Past/Present/Future spread).',
+      `Draw and save a Rider-Waite reading. Available spreads: ${SPREAD_DESCRIPTION}.`,
     tags: ['read'],
     parameters: {
       type: 'object',
@@ -52,8 +79,8 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       properties: {
         spread: {
           type: 'string',
-          enum: ['daily', 'timeline'],
-          description: 'Spread to draw: "daily" (single locked card) or "timeline" (Past / Present / Future).',
+          enum: SPREAD_IDS,
+          description: SPREAD_DESCRIPTION,
         },
         question: {
           type: 'string',
@@ -80,35 +107,70 @@ export const DAILY_TAROT_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       required: ['card'],
     },
   },
+  {
+    name: 'tarot_history',
+    description: 'Read saved tarot readings by draw date (YYYY-MM-DD) or return the latest entries.',
+    tags: ['read'],
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
+      },
+    },
+  },
 ];
 
 export class DailyTarotWorld implements World {
   readonly id = 'daily-tarot';
-  private dailyLock: DailyLockRecord | undefined;
+  private state: PersistedState;
+  private host?: WorldHost;
+  private readonly drafts = new Map<string, PanelDraw>();
 
   constructor(private readonly opts: DailyTarotWorldOptions) {
-    this.dailyLock = this.loadDailyLock();
+    this.state = this.loadState();
   }
 
   /** 只报值；前缀文本一律来自 ENV_PROMPT.md 模板。 */
   envPromptVars(): Record<string, string> {
     const today = this.todayDate();
-    const locked = this.dailyLock?.date === today ? this.dailyLock.card : undefined;
+    const locked = this.state.dailyByDate[today];
     const todayStatus = locked
       ? `今日已锁定：${locked.nameZh}（${locked.orientation === 'upright' ? '正位' : '逆位'}）`
       : '今日尚未抽牌';
     return {
       'daily-tarot.today': todayStatus,
-      'daily-tarot.allowReversed': this.opts.cfg.allowReversed ? '开启' : '关闭',
+      'daily-tarot.reversedRate': String(effectiveReversedRate(this.opts.cfg)),
+      'daily-tarot.deckScope': this.opts.cfg.deckScope === 'major-only' ? '仅大阿卡纳' : '完整 78 张',
+      'daily-tarot.dailyResetHour': String(this.resetHour()),
+      'daily-tarot.readingStyle': READING_STYLES[this.opts.cfg.readingStyle] ?? READING_STYLES.gentle,
     };
   }
 
   tools(): ToolDef[] {
-    return [this.todayTool(), this.drawTool(), this.cardInfoTool()];
+    return [this.todayTool(), this.drawTool(), this.cardInfoTool(), {
+      ...DAILY_TAROT_TOOL_DECLS[3],
+      handler: async (args) => {
+        const { date, limit = 10 } = args;
+        if ((date !== undefined && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)))
+          || typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+          return { text: '请提供 YYYY-MM-DD 格式的日期或 1–100 的条数。', failed: true };
+        }
+        const history = this.state.readings.filter((reading) => !date || reading.date === date);
+        const results = date && args.limit === undefined ? history : history.slice(-limit);
+        return results.reverse().map((reading) => this.format(reading)).join('\n\n') || '没有抽牌记录。';
+      },
+    }];
   }
 
   webUi(): WorldWebUiDecl {
     return {
+      panels: [{ id: 'tarot-table', title: '塔罗牌桌' }],
+      invoke: async (panel, method, args) => {
+        if (panel !== 'tarot-table') throw new Error('未知面板');
+        return this.invokePanel(method, args);
+      },
       config: [DAILY_TAROT_CONFIG_GROUP],
       promptDocs: [
         {
@@ -119,66 +181,156 @@ export class DailyTarotWorld implements World {
           role: 'envPrompt',
           vars: [
             { name: 'daily-tarot.today', description: '今日每日一抽的当前锁定状态。' },
-            { name: 'daily-tarot.allowReversed', description: '当前是否允许抽到逆位。' },
+            { name: 'daily-tarot.reversedRate', description: '当前实际逆位概率。' },
+            { name: 'daily-tarot.deckScope', description: '当前牌库范围。' },
+            { name: 'daily-tarot.dailyResetHour', description: '世界时区的换日小时。' },
+            { name: 'daily-tarot.readingStyle', description: '操作者偏好的解牌风格。' },
           ],
         },
       ],
     };
   }
 
-  async start(_host: WorldHost): Promise<void> {
-    // 第一版暂不主动推送事件，保持纯工具按需调用。
+  async start(host: WorldHost): Promise<void> {
+    this.host = host;
   }
 
-  async stop(): Promise<void> {}
+  async stop(): Promise<void> {
+    this.host = undefined;
+    this.drafts.clear();
+  }
+
+  private resetHour(): number {
+    const hour = this.opts.cfg.dailyResetHour;
+    return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 0;
+  }
 
   private todayDate(): string {
-    return nowIso(this.opts.timezone).slice(0, 10);
+    const local = nowIso(this.opts.timezone);
+    // Subtract from the wall-clock value so a DST transition cannot shift the boundary.
+    const wallClock = Date.parse(local.slice(0, 23) + 'Z');
+    return new Date(wallClock - this.resetHour() * 3_600_000).toISOString().slice(0, 10);
   }
 
   private stateFilePath(): string | undefined {
     return this.opts.dataDir ? join(this.opts.dataDir, STATE_FILENAME) : undefined;
   }
 
-  private loadDailyLock(): DailyLockRecord | undefined {
+  private loadState(): PersistedState {
     const file = this.stateFilePath();
-    if (!file || !existsSync(file)) return undefined;
-    try {
-      const raw = JSON.parse(readFileSync(file, 'utf8')) as PersistedState;
-      if (raw.daily && typeof raw.daily.date === 'string' && raw.daily.card) {
-        return raw.daily;
+    if (file && existsSync(file)) {
+      try {
+        const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<PersistedState> & { daily?: DailyLockRecord };
+        if (raw.dailyByDate && Array.isArray(raw.readings)) {
+          return { dailyByDate: raw.dailyByDate, readings: raw.readings };
+        }
+        if (raw.daily?.card && /^\d{4}-\d{2}-\d{2}$/.test(raw.daily.date)) {
+          const { date, card } = raw.daily;
+          return { dailyByDate: { [date]: card }, readings: [{ date, spread: 'daily', cards: [card] }] };
+        }
+      } catch {
+        // Ignore an unreadable state file and start with an empty history.
       }
-    } catch {
-      // 状态文件损坏时忽略，重新抽牌后覆盖写入。
     }
-    return undefined;
+    return { dailyByDate: {}, readings: [] };
   }
 
-  private saveDailyLock(record: DailyLockRecord): void {
-    this.dailyLock = record;
+  private saveReading(reading: Reading): void {
+    const next: PersistedState = {
+      dailyByDate: reading.spread === 'daily'
+        ? { ...this.state.dailyByDate, [reading.date]: reading.cards[0] }
+        : this.state.dailyByDate,
+      readings: [...this.state.readings, reading],
+    };
     const file = this.stateFilePath();
-    if (!file || !this.opts.dataDir) return;
-    mkdirSync(this.opts.dataDir, { recursive: true });
-    const payload: PersistedState = { daily: record };
-    writeFileSync(file, JSON.stringify(payload, null, 2), 'utf8');
+    if (file && this.opts.dataDir) {
+      mkdirSync(this.opts.dataDir, { recursive: true });
+      writeFileSync(file + '.tmp', JSON.stringify(next, null, 2), 'utf8');
+      renameSync(file + '.tmp', file);
+    }
+    this.state = next;
+  }
+
+  private format(reading: Reading, alreadyDrawn = false): string {
+    return formatDrawnReading(reading.date, SPREADS[reading.spread], reading.cards, {
+      locked: reading.spread === 'daily',
+      alreadyDrawn,
+      question: reading.question,
+    });
   }
 
   private resolveDailyDraw(question?: string): string {
-    const today = this.todayDate();
-    if (this.dailyLock?.date === today) {
-      return formatDrawnReading(today, SPREADS.daily, [this.dailyLock.card], {
-        locked: true,
-        alreadyDrawn: true,
-        question,
-      });
+    const date = this.todayDate();
+    const existing = this.state.dailyByDate[date];
+    const reading: Reading = {
+      date, spread: 'daily', question,
+      cards: existing ? [existing] : drawFromDeck('daily', this.opts.cfg),
+    };
+    if (!existing) this.saveReading(reading);
+    return this.format(reading, Boolean(existing));
+  }
+
+  private async invokePanel(method: string, [first, second]: unknown[]): Promise<unknown> {
+    if (method === 'history') {
+      const date = this.todayDate();
+      const month = first ?? date.slice(0, 7);
+      if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw new Error('月份格式无效');
+      const readings = this.state.readings.filter((reading) => reading.date.slice(0, 7) === month);
+      return { date, month, readings: readings.reverse() };
     }
-    const [card] = drawFromDeck('daily', { allowReversed: this.opts.cfg.allowReversed });
-    this.saveDailyLock({ date: today, card });
-    return formatDrawnReading(today, SPREADS.daily, [card], {
-      locked: true,
-      alreadyDrawn: false,
-      question,
-    });
+    if (method === 'shuffle') {
+      if (!isSpreadId(first)) throw new Error('未知牌阵');
+      const options = { ...this.opts.cfg };
+      const date = this.todayDate();
+      const token = randomUUID();
+      const deck = shuffledDeck(options);
+      if (this.drafts.size >= 64) this.drafts.delete(this.drafts.keys().next().value!);
+      this.drafts.set(token, { date, spread: first, deck, options, selected: new Map() });
+      return {
+        token, size: first === 'daily' && this.state.dailyByDate[date] ? 1 : deck.length,
+        positions: SPREADS[first].positions,
+      };
+    }
+
+    const draft = typeof first === 'string' ? this.drafts.get(first) : undefined;
+    if (!draft) throw new Error('本轮选牌已失效，请重新洗牌');
+    if (method === 'reveal') {
+      if (draft.spread === 'daily' && draft.date !== this.todayDate() && !draft.reading) {
+        throw new Error('每日一抽已刷新，请重新洗牌');
+      }
+      if (typeof second !== 'number' || !Number.isInteger(second) || !draft.deck[second]) throw new Error('牌位无效');
+      const previous = draft.selected.get(second);
+      if (previous) return { card: previous, complete: Boolean(draft.reading) };
+
+      const position = SPREADS[draft.spread].positions[draft.selected.size];
+      if (!position) throw new Error('本轮翻牌已完成');
+      const locked = draft.spread === 'daily' ? this.state.dailyByDate[draft.date] : undefined;
+      const card = locked ?? orientCard(draft.deck[second], position, draft.options);
+      const complete = position.index === SPREADS[draft.spread].positions.length - 1;
+      if (complete) {
+        const reading: Reading = {
+          date: draft.date, spread: draft.spread, cards: [...draft.selected.values(), card],
+        };
+        if (!locked) this.saveReading(reading);
+        draft.reading = reading;
+      }
+      draft.selected.set(second, card);
+      return { card, complete };
+    }
+    if (method === 'publish' && draft.reading && this.host) {
+      draft.delivery ??= this.host.pushEvent({
+        type: READING_COMPLETED,
+        ts: nowIso(this.opts.timezone),
+        source: this.id,
+        text: `操作者在塔罗牌桌完成翻牌，请在主聊天中解读以下结果。\n${this.format(draft.reading)}`,
+      }, { trigger: 'flush' }).catch((error) => {
+        draft.delivery = undefined;
+        throw error;
+      });
+      await draft.delivery;
+      return { delivered: true };
+    }
+    throw new Error('当前无法执行该牌桌操作');
   }
 
   private todayTool(): ToolDef {
@@ -192,7 +344,7 @@ export class DailyTarotWorld implements World {
     return {
       ...DAILY_TAROT_TOOL_DECLS[1],
       handler: async (args) => {
-        const spread = String(args.spread ?? '') as SpreadId;
+        const spread = args.spread;
         const question = typeof args.question === 'string' && args.question.trim()
           ? args.question.trim()
           : undefined;
@@ -200,13 +352,15 @@ export class DailyTarotWorld implements World {
         if (spread === 'daily') {
           return this.resolveDailyDraw(question);
         }
-        if (spread === 'timeline') {
-          const today = this.todayDate();
-          const cards = drawFromDeck('timeline', { allowReversed: this.opts.cfg.allowReversed });
-          return formatDrawnReading(today, SPREADS.timeline, cards, { question });
+        if (isSpreadId(spread)) {
+          const reading = {
+            date: this.todayDate(), spread, cards: drawFromDeck(spread, this.opts.cfg), question,
+          };
+          this.saveReading(reading);
+          return this.format(reading);
         }
         return {
-          text: `不支持的牌阵 "${spread}"，可用牌阵：daily、timeline。`,
+          text: `不支持的牌阵 "${String(spread ?? '')}"，可用牌阵：${SPREAD_IDS.join('、')}。`,
           failed: true,
         };
       },

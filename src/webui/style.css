@@ -1,0 +1,77 @@
+.daily-tarot-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: .55rem;
+}
+
+.daily-tarot-card {
+  min-height: 6.5rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: .2rem;
+  padding: .35rem;
+  color: #f1dfab;
+  background: repeating-linear-gradient(135deg, #292448 0 6px, #352b56 6px 12px);
+  border: 1px solid #8c765c;
+  border-radius: .55rem;
+  cursor: pointer;
+}
+
+.daily-tarot-card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.daily-tarot-card[data-revealed="true"] {
+  color: #302640;
+  background: #f5e8ca;
+  opacity: 1;
+  cursor: default;
+  animation: daily-tarot-flip .25s ease-out;
+}
+
+.daily-tarot-face {
+  font-weight: 700;
+  text-align: center;
+}
+
+.daily-tarot-face[data-orientation="reversed"] {
+  transform: rotate(180deg);
+}
+
+@keyframes daily-tarot-flip {
+  from { transform: rotateY(90deg); }
+  to { transform: rotateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-tarot-card[data-revealed="true"] { animation: none; }
+}
+
+.daily-tarot-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .3rem;
+  text-align: center;
+}
+
+.daily-tarot-calendar button {
+  min-width: 0;
+  padding: .35rem .1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.daily-tarot-calendar button span {
+  display: block;
+  font-size: .75rem;
+}
+
+.daily-tarot-calendar [aria-current="date"] {
+  outline: 1px solid currentColor;
+}
+
+.daily-tarot-records article {
+  margin-top: .7rem;
+}

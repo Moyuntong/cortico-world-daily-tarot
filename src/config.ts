@@ -5,11 +5,19 @@ export interface DailyTarotConfigSection {
   enabled: boolean;
   /** 抽牌时是否包含逆位；热改。 */
   allowReversed: boolean;
+  deckScope: 'full' | 'major-only';
+  reversedRate: number;
+  dailyResetHour: number;
+  readingStyle: 'gentle' | 'objective' | 'concise';
 }
 
 export const DAILY_TAROT_DEFAULTS: DailyTarotConfigSection = {
   enabled: false,
   allowReversed: true,
+  deckScope: 'full',
+  reversedRate: 0.5,
+  dailyResetHour: 0,
+  readingStyle: 'gentle',
 };
 
 /** World 配置的 JSON Schema 声明。 */
@@ -20,10 +28,22 @@ export const DAILY_TAROT_CONFIG_GROUP: ConfigGroup = {
     type: 'object',
     title: 'Daily Tarot',
     properties: {
+      'worlds.daily-tarot.deckScope': {
+        type: 'string', title: '牌库范围', enum: ['full', 'major-only'], 'x-hot': true,
+      },
+      'worlds.daily-tarot.reversedRate': {
+        type: 'number', title: '逆位概率', minimum: 0, maximum: 1, 'x-hot': true,
+      },
+      'worlds.daily-tarot.dailyResetHour': {
+        type: 'integer', title: '每日刷新小时', minimum: 0, maximum: 23, 'x-hot': true,
+      },
+      'worlds.daily-tarot.readingStyle': {
+        type: 'string', title: '解牌风格', enum: ['gentle', 'objective', 'concise'], 'x-hot': true,
+      },
       'worlds.daily-tarot.allowReversed': {
         type: 'boolean',
         title: '允许逆位',
-        description: '开启后抽牌将按 50% 概率出现逆位，关闭则全部为正位。',
+        description: '开启后按设定概率抽取逆位，关闭则全部为正位。',
         'x-hot': true,
       },
     },

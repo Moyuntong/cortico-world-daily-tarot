@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "tarot_today",
-      "description": "Get today's locked Daily Tarot card from the 78-card Rider-Waite deck. Draws and locks the first card if not yet drawn today; returns the same locked card on subsequent calls today.",
+      "description": "Get today's locked Daily Tarot card from the configured Rider-Waite deck. Draws and locks the first card if not yet drawn today; returns the same locked card on subsequent calls today.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -18,7 +18,7 @@
     },
     {
       "name": "tarot_draw",
-      "description": "Draw tarot cards from the 78-card Rider-Waite deck. Supports \"daily\" (single card locked for today) and \"timeline\" (3-card Past/Present/Future spread).",
+      "description": "Draw and save a Rider-Waite reading. Available spreads: daily: 单张今日指引，当天锁定第一张结果。; timeline: 三张牌阵，依次对应过去、现在与未来。; choice: 现状 / 选项 A 走向 / 选项 B 走向 / 核心建议; mind_body_spirit: 身 / 心 / 灵; relationship: 你的视角 / 对方视角 / 关系现状 / 发展建议; career: 当前基础 / 阻碍／挑战 / 助力资源 / 近期走向.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -27,9 +27,13 @@
             "type": "string",
             "enum": [
               "daily",
-              "timeline"
+              "timeline",
+              "choice",
+              "mind_body_spirit",
+              "relationship",
+              "career"
             ],
-            "description": "Spread to draw: \"daily\" (single locked card) or \"timeline\" (Past / Present / Future)."
+            "description": "daily: 单张今日指引，当天锁定第一张结果。; timeline: 三张牌阵，依次对应过去、现在与未来。; choice: 现状 / 选项 A 走向 / 选项 B 走向 / 核心建议; mind_body_spirit: 身 / 心 / 灵; relationship: 你的视角 / 对方视角 / 关系现状 / 发展建议; career: 当前基础 / 阻碍／挑战 / 助力资源 / 近期走向"
           },
           "question": {
             "type": "string",
@@ -44,8 +48,8 @@
         "read"
       ],
       "summary": {
-        "zh": "使用完整 78 张韦特塔罗牌阵抽牌，支持每日一抽（daily）与时间流牌阵（timeline：过去/现在/未来）。",
-        "en": "Draws from the 78-card Rider-Waite deck using \"daily\" or \"timeline\" (Past/Present/Future) spread."
+        "zh": "从配置的韦特牌库抽牌并存档，支持每日一抽、时间流、二选一、身心灵、关系及事业／学业牌阵。",
+        "en": "Draws and saves a daily, timeline, choice, mind/body/spirit, relationship, or career/study reading."
       }
     },
     {
@@ -71,15 +75,51 @@
         "zh": "按牌 ID 或中英文牌名按需查询某张韦特塔罗的经典画面意象与正逆位精简释义。",
         "en": "Looks up Rider-Waite imagery and upright/reversed meanings for a specific card on demand."
       }
+    },
+    {
+      "name": "tarot_history",
+      "description": "Read saved tarot readings by draw date (YYYY-MM-DD) or return the latest entries.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        }
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "按抽牌日期或最近条数查看本地记录。",
+        "en": "Reads local tarot history by date or recent count."
+      }
     }
   ],
-  "events": [],
+  "events": [
+    {
+      "type": "daily-tarot.reading-completed",
+      "description": {
+        "zh": "操作者在牌桌翻完牌阵，请在主聊天解牌。",
+        "en": "The operator finished revealing a spread and requests a reading in chat."
+      },
+      "trigger": "flush"
+    }
+  ],
   "prompts": [
     {
       "key": "worlds.daily-tarot.envPrompt",
       "title": "Daily Tarot · 环境提示词",
       "role": "envPrompt",
-      "content": "Daily Tarot gives the bot a local 78-card Rider-Waite deck (`{{daily-tarot.today}}`, reversed cards: `{{daily-tarot.allowReversed}}`).\n\nWhen the operator asks for today's card, daily fortune, or general daily guidance (e.g. 「今日塔罗」「每日一抽」「今天抽张牌」), call `tarot_today`. The daily card is locked per date on this machine: calling `tarot_today` again on the same day returns the identical card, so do not call it twice in one day once already drawn. When the operator asks about a specific question, dilemma, or progression over time, call `tarot_draw` with `spread: \"timeline\"` (Past / Present / Future) and pass their `question`.\n\nDraw tools return compact card names, orientations, and keywords to save context. Before interpreting a drawn card—especially Minor Arcana or reversed cards—call `tarot_card_info` on demand to ground your reading in its Rider-Waite imagery and standard upright/reversed meaning.\n\nNever invent or state a card, orientation, or spread result before calling a draw tool. Always preserve the exact card name and orientation (`正位` / `逆位`) returned by the tool, and do not paste the raw tool receipt unless the operator asks for it.\n\nDeliver every reading in a calm, poised, professional tarot-reader voice—articulate, empathetic, and measured. Avoid coarse slang, gossipy phrasing, or blunt commands; instead, structure the reading clearly in your own words:\n1. **牌面锚定**：点明抽到的牌名与正逆位，并自然带出其韦特画面意象。\n2. **核心牌意**：结合正逆位阐释其核心能量（逆位侧重内化、失衡、过度或待疏通的阻滞，而非绝对的厄运）。\n3. **情境与建议**：若为时间流牌阵，将「过去 → 现在 → 未来」串联为连贯的脉络；最后给出克制、建设性的温和提醒。\n\nChallenging cards (such as 死神, 高塔, 宝剑三, or 宝剑十) signify transition, release, or clarity rather than doom—never frighten the operator or dictate their decisions, and do not append repetitive \"for entertainment only\" disclaimers to your replies.\n"
+      "content": "你可以使用本地韦特塔罗牌库（{{daily-tarot.deckScope}}）。逆位概率为 {{daily-tarot.reversedRate}}，每日一抽在本 World 时区的 {{daily-tarot.dailyResetHour}} 点刷新。{{daily-tarot.today}}。\n\n用户询问今日塔罗或每日指引时，调用 `tarot_today`。同一塔罗日期内重复查询会返回同一张牌。用户希望就具体问题抽牌时，调用 `tarot_draw` 并传入问题，按诉求选择牌阵：时间流 `timeline`、二选一 `choice`、身心灵 `mind_body_spirit`、关系洞察 `relationship`、事业或学业 `career`。用户要回看历史时，调用只读工具 `tarot_history`。\n\n收到 `daily-tarot.reading-completed` 事件时，在主聊天里直接解读事件中的牌阵。沿用事件给出的每个牌位、牌名和正逆位。若需补充韦特意象或牌义，按需调用 `tarot_card_info`。解读其他抽牌结果时也以工具确认的牌名与正逆位为准。\n\n按操作者设定的风格解牌。{{daily-tarot.readingStyle}}。把每张牌的画面意象、正逆位含义和所在牌位联系起来，最后结合问题给出可以实践的建议。把牌意当作反思的线索，避免把它表述为确定的未来、替用户做决定，或断言他人的想法。\n"
     }
   ]
 }
