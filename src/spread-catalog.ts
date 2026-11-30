@@ -1,4 +1,4 @@
-export type SpreadId = 'daily' | 'timeline' | 'choice' | 'mind_body_spirit' | 'relationship' | 'career';
+export type SpreadId = 'daily' | 'timeline' | 'choice' | 'mind_body_spirit' | 'relationship' | 'career' | 'situation_action' | 'resources_action' | 'horseshoe' | 'celtic_cross' | 'year_ahead';
 
 export interface SpreadPosition {
   index: number;
@@ -56,6 +56,27 @@ export const SPREADS: Readonly<Record<SpreadId, SpreadSpec>> = {
   career: spread('career', '事业／学业发展', 'Career or Study', '梳理工作或学习中的挑战、资源与下一步。', [
     ['当前基础', 'Foundation'], ['阻碍／挑战', 'Challenge'], ['助力资源', 'Resources'], ['近期走向', 'Near-term Direction'],
   ]),
+  situation_action: spread('situation_action', '现状·行动·走向', 'Situation, Action, Outcome', '用三张牌整理现状与下一步。', [
+    ['现状', 'Situation'], ['可尝试的行动', 'Action'], ['条件走向', 'Potential Outcome'],
+  ]),
+  resources_action: spread('resources_action', '助力·挑战·行动', 'Resources, Challenges, Action', '遇到卡点时梳理手边资源与行动。', [
+    ['已有助力', 'Resources'], ['当前挑战', 'Challenge'], ['可尝试的行动', 'Action'],
+  ]),
+  horseshoe: spread('horseshoe', '马蹄牌阵', 'Horseshoe', '多角度整理一个具体问题。', [
+    ['过去', 'Past'], ['现状', 'Present'], ['待核实因素', 'Unseen Factors'], ['当前阻碍', 'Obstacles'],
+    ['外部影响', 'External Influences'], ['可尝试的行动', 'Action'], ['条件走向', 'Potential Outcome'],
+  ]),
+  celtic_cross: spread('celtic_cross', '凯尔特十字', 'Celtic Cross', '深入拆解一个复杂处境。', [
+    ['核心处境', 'Situation'], ['横亘的挑战', 'Crossing'], ['意识目标', 'Goal'], ['深层基础', 'Foundation'],
+    ['近期过去', 'Recent Past'], ['近期走向', 'Near Future'], ['自身立场', 'Self'], ['环境影响', 'Environment'],
+    ['希望与担忧', 'Hopes and Fears'], ['条件结果', 'Potential Outcome'],
+  ]),
+  year_ahead: spread('year_ahead', '年度回顾与展望', 'Year Ahead', '用十二张牌回顾经验，整理年度主题。', [
+    ['上年回顾', 'Review'], ['带走的经验', 'Lessons'], ['今年愿景', 'Aspirations'], ['已有助力', 'Resources'],
+    ['可能障碍', 'Obstacles'], ['关系与感受', 'Relationships'], ['工作与资源', 'Work and Resources'],
+    ['生活照料', 'Wellbeing'], ['价值与满足', 'Fulfilment'], ['年度焦点', 'Focus'], ['练习主题', 'Practice'],
+    ['整体方向', 'Direction'],
+  ]),
 };
 
 export const SPREAD_IDS = Object.keys(SPREADS) as SpreadId[];
@@ -76,4 +97,25 @@ const POSITION_GUIDANCE: Record<SpreadId, string[]> = {
   mind_body_spirit: ['身体感受与日常照料。', '情绪、想法或注意力的状态。', '价值、意义与内在动力。'],
   relationship: ['你在互动中的体验和期待。', '从提问者角度观察对方公开表达过的话与双方实际互动。', '双方形成的沟通模式。', '你能尝试的沟通或边界调整。'],
   career: ['已有的能力、经验与积累。', '当前需要处理的困难或限制。', '可主动争取的人、工具与机会。', '在现有条件下可着手的近期方向。'],
+  situation_action: ['此刻能观察到的状况。', '你可以考虑的小步尝试。', '如果采取该行动，可以观察哪些变化。'],
+  resources_action: ['手边已有的能力或资源。', '此刻需要面对的限制。', '如何运用已有助力应对挑战。'],
+  horseshoe: ['形成现状的经验。', '你此刻所在的处境。', '可以补充或核实的信息。', '推进时遇到的阻力。', '已知的环境影响和支持。', '由你选择的小步尝试。', '条件延续时值得观察的变化。'],
+  celtic_cross: ['问题的主轴。', '与主轴交叉的阻力或张力。', '你明确想达成的目标。', '支撑或塑造现状的基础。', '刚过去且仍有影响的经验。', '下一阶段可观察的变化。', '你如何面对当前处境。', '现实环境中可核实的影响。', '你自己的期待和顾虑。', '现有条件延续时可能出现的方向。'],
+  year_ahead: ['回看过去一年的主轴。', '值得带到今年的经验。', '你希望逐步靠近的方向。', '已有的支持与能力。', '可能限制进展的条件。', '想留意的互动与感受。', '工作、学习或资源分配的议题。', '日常作息与自我照料。', '带给你意义与满足的事。', '值得分配注意力的要点。', '今年想反复练习的能力。', '综合各牌后可定期回看的方向。'],
+};
+
+
+// Columns are half-card units so top and bottom slots can be centered between cards.
+export const SPREAD_LAYOUTS: Readonly<Record<SpreadId, readonly (readonly [number, number])[]>> = {
+  daily: [[0, 0]],
+  timeline: [[0, 0], [2, 0], [4, 0]],
+  choice: [[1, 0], [0, 1], [2, 1], [1, 2]],
+  mind_body_spirit: [[0, 1], [2, 1], [1, 0]],
+  relationship: [[0, 0], [2, 0], [1, 1], [1, 2]],
+  career: [[0, 0], [2, 0], [0, 1], [2, 1]],
+  situation_action: [[0, 0], [2, 0], [4, 0]],
+  resources_action: [[0, 0], [2, 0], [4, 0]],
+  horseshoe: [[0, 2], [0, 1], [2, 0], [4, 0], [6, 0], [8, 1], [8, 2]],
+  celtic_cross: [[3, 2], [5, 2], [4, 1], [4, 3], [1, 2], [7, 2], [10, 3], [10, 2], [10, 1], [10, 0]],
+  year_ahead: Array.from({ length: 12 }, (_, i) => [(i % 4) * 2, Math.floor(i / 4)] as const),
 };

@@ -6,12 +6,12 @@
 
 ## 使用
 
-启用 `daily-tarot` World 后，可让桌宠抽牌，或在 WebUI 的 Daily Tarot 页打开「塔罗牌桌」。也可以在聊天里指定牌阵并让桌宠打开独立的塔罗箱庭。选择牌阵、洗牌，按提示点击扇形中的牌背。翻完后，牌桌保存结果并请求桌宠在主聊天解牌。「抽牌日历与历史」显示每月的每日一抽，点日期可回看当天所有已完成的牌阵。
+启用 `daily-tarot` World 后，可让桌宠抽牌，或在 WebUI 的 Daily Tarot 页打开「塔罗牌桌」。也可以在聊天里指定牌阵并让桌宠打开独立的塔罗箱庭。选择牌阵、洗牌，按带标签的牌位提示点击扇形里的牌背。牌会逐张动画入位，翻完自动滚到成阵或解牌。翻完后，牌桌保存结果并请求桌宠在主聊天解牌。「抽牌日历与历史」显示每月的每日一抽，点日期可回看当天所有已完成的牌阵。
 
 | 工具 | 用途 |
 | --- | --- |
 | `tarot_today` | 获取当前塔罗日期锁定的单张牌 |
-| `tarot_draw` | 抽取 `daily`（每日一抽）、`timeline`（过去／现在／未来）、`choice`（二选一）、`mind_body_spirit`（身心灵）、`relationship`（关系洞察）或 `career`（事业／学业）。可附 `question` |
+| `tarot_draw` | 抽取 `daily`（每日一抽）、`timeline`（过去／现在／未来）、`choice`（二选一）、`mind_body_spirit`（身心灵）、`relationship`（关系洞察）、`career`（事业／学业）、`situation_action`（现状·行动·走向）、`resources_action`（助力·挑战·行动）、`horseshoe`（马蹄）、`celtic_cross`（凯尔特十字）或 `year_ahead`（年度回顾与展望）。可附 `question` |
 | `tarot_card_info` | 按牌 ID 或中英文牌名查看韦特意象与释义 |
 | `tarot_list_spreads` | 列出牌阵、适用场景、张数和每个牌位的用途 |
 | `tarot_open_table` | 打开独立箱庭，可附 `question`。浮窗不可用时尝试系统浏览器 |

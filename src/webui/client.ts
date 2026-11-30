@@ -1,6 +1,6 @@
 import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { DrawnCard } from '../spreads.ts';
-import { SPREADS, SPREAD_IDS, type SpreadId, type SpreadPosition } from '../spread-catalog.ts';
+import { SPREADS, SPREAD_IDS, SPREAD_LAYOUTS, type SpreadId, type SpreadPosition } from '../spread-catalog.ts';
 import './style.css';
 
 interface Table {
@@ -120,6 +120,33 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
   let selectedDate: string | undefined;
   let history: History | undefined;
   let stopReading: (() => void) | undefined;
+
+  function showSlots(id: SpreadId): void {
+    const layout = SPREAD_LAYOUTS[id];
+    results.style.setProperty('--layout-columns', String(Math.max(...layout.map(([x]) => x)) + 2));
+    results.dataset.spread = id;
+    results.replaceChildren(...SPREADS[id].positions.map((position) => {
+      const [x, y] = layout[position.index];
+      const slot = element('div', 'tarot-slot');
+      slot.style.gridColumn = `${x + 1} / span 2`;
+      slot.style.gridRow = String(y + 1);
+      const outline = element('div', 'tarot-slot-outline', String(position.index + 1));
+      outline.setAttribute('aria-hidden', 'true');
+      slot.append(outline, element('small', 'tarot-slot-label', position.labelZh));
+      return slot;
+    }));
+  }
+
+  function moveIntoSlot(scene: HTMLElement, source: DOMRect): Promise<void> {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof scene.animate !== 'function') return Promise.resolve();
+    const target = scene.getBoundingClientRect();
+    if (!target.width || !target.height) return Promise.resolve();
+    const animation = scene.animate([
+      { transform: `translate(${source.left - target.left}px, ${source.top - target.top}px) scale(${source.width / target.width}, ${source.height / target.height})` },
+      { transform: 'none' },
+    ], { duration: 460, easing: 'cubic-bezier(.22,.72,.24,1)' });
+    return animation.finished.then(() => undefined, () => undefined);
+  }
 
   function resetReading(): void {
     stopReading?.();
@@ -246,7 +273,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       finished = false;
       retry.hidden = true;
       board.replaceChildren();
-      results.replaceChildren();
+      showSlots(spread);
       // Three shallow, overlapping fans keep every one of the 78 positions selectable.
       const rowSize = 26;
       for (let start = 0; start < next.size; start += rowSize) {
@@ -295,6 +322,7 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
         'reveal', [current.token, Number(button.dataset.index)],
       );
       if (signal.aborted) return;
+      const source = button.getBoundingClientRect();
       button.dataset.revealed = 'true';
       button.setAttribute('aria-label', `${card.position.labelZh} · ${cardLabel(card)}`);
       const result = element('figure', 'tarot-result');
@@ -312,7 +340,8 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
       caption.append(element('small', null, card.position.labelZh), element('strong', null, card.nameZh),
         element('span', 'tarot-orientation', card.orientation === 'reversed' ? '逆位' : '正位'));
       result.append(scene, caption);
-      results.append(result);
+      const slot = results.children[card.position.index];
+      slot.replaceChildren(result);
       void ctx.cardImage(card.cardId).then((src) => { if (!signal.aborted) img.src = src; }).catch(() => {
         if (!signal.aborted) front.replaceChildren(element('span', null, '牌图暂不可用'));
       });
@@ -324,9 +353,17 @@ export function mountTable(ctx: TableContext, options: TableOptions = {}): void 
         reading.hidden = false;
         readingStatus.textContent = '正在发送解牌请求…';
         status.textContent = '翻牌完成，正在发送解牌请求。';
+        const token = current.token;
+        void moveIntoSlot(scene, source).then(() => {
+          if (signal.aborted || current?.token !== token) return;
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const target = stage.getBoundingClientRect().height > window.innerHeight * .72 ? reading : stage;
+          target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
+        });
         if (!options.close) void loadHistory();
         await publish();
       } else {
+        void moveIntoSlot(scene, source);
         status.textContent = `下一张 · ${current.positions[revealed].labelZh}`;
       }
     } catch (error) {

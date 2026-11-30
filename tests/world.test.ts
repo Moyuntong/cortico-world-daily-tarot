@@ -8,6 +8,7 @@ import { DAILY_TAROT } from '../src/definition.ts';
 import { MAJOR_ARCANA, MINOR_ARCANA, TAROT_DECK } from '../src/deck.ts';
 import { CARD_MEANINGS } from '../src/meanings.ts';
 import { FakeHost } from './helpers/fake-host.ts';
+import { SPREADS, SPREAD_LAYOUTS, SPREAD_IDS } from '../src/spread-catalog.ts';
 import { TarotOverlay } from "../src/overlay.ts";
 
 
@@ -98,7 +99,7 @@ describe('Daily Tarot World', () => {
     const drawTool = world.tools().find((t) => t.name === 'tarot_draw')!;
     const result = await drawTool.handler({ spread: 'unknown' }, {} as ToolCallContext);
     expect(result).toEqual({
-      text: '不支持的牌阵 "unknown"，可用牌阵：daily、timeline、choice、mind_body_spirit、relationship、career。',
+      text: '不支持的牌阵 "unknown"，可用牌阵：daily、timeline、choice、mind_body_spirit、relationship、career、situation_action、resources_action、horseshoe、celtic_cross、year_ahead。',
       failed: true,
     });
   });
@@ -311,4 +312,22 @@ it('deals the full configured deck for daily draws and keeps the previously lock
 
   ctx.persist({ deckScope: 'major-only' });
   expect(await call('shuffle', ['daily'])).toMatchObject({ size: 22 });
+});
+
+it('maps every position to its own slot and deals all cards of the larger spreads', async () => {
+  for (const id of SPREAD_IDS) {
+    expect(SPREAD_LAYOUTS[id]).toHaveLength(SPREADS[id].positions.length);
+    expect(new Set(SPREAD_LAYOUTS[id].map((position) => position.join(','))).size).toBe(SPREADS[id].positions.length);
+  }
+  const world = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
+  const call = (method: string, args: unknown[]) => world.webUi!().invoke!('tarot-table', method, args);
+  for (const id of ['horseshoe', 'celtic_cross', 'year_ahead'] as const) {
+    const table = await call('shuffle', [id]) as { token: string; positions: unknown[] };
+    expect(table.positions).toHaveLength(SPREADS[id].positions.length);
+    for (let index = 0; index < table.positions.length; index++) {
+      expect(await call('reveal', [table.token, index])).toMatchObject({
+        card: { position: { index } }, complete: index === table.positions.length - 1,
+      });
+    }
+  }
 });

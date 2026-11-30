@@ -48,6 +48,13 @@
 [Waite 原书](https://sacred-texts.com/book/the-pictorial-key-to-the-tarot) · [Pamela Colman Smith 原版图像来源](../assets/cards/SOURCES.md)
 
 
+## 扩充牌阵与来源
+
+- 现状·行动·走向、助力·挑战·行动均为三张，沿用公开的横排顺序。「走向」按条件解读。[Biddy Tarot 三张牌阵](https://biddytarot.com/blog/top-tarot-spreads-for-beginners/)
+- 马蹄牌阵为七张，从左到右沿马蹄形落位。隐藏因素改作待核实信息。[Tarot Tablet 七张马蹄布局](https://www.tarot-tablet.com/spreads/horseshoe/)
+- 凯尔特十字为十张，采用韦特原书的目标在上、基础在下、右侧四张自下而上。箱庭将中心的横亘挑战稍微错开显示，以便读清两张牌和对应标签。[韦特原书扫描](https://en.wikisource.org/wiki/File:The_Pictorial_Key_to_the_Tarot.pdf)
+- 年度回顾与展望为十二张，按回顾、年度议题与方向整理。各牌用作反思主题。[Biddy Tarot 年度牌阵](https://biddytarot.com/podcast/btp106-tarot-year-planner/)
+
 ## 解牌输出规范的参考
 
 - TABI 的伦理守则强调尊重、避免评判和让来访者保有决定权；第三方问题应改写或婉拒，必要时建议咨询合格专业人士。[TABI 伦理守则](https://tabi.org.uk/ethics/)

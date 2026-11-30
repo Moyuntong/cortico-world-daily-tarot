@@ -109,8 +109,28 @@
 
 .daily-tarot-card[data-revealed="true"] { opacity: 0; pointer-events: none; }
 
-.tarot-results { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(.45rem, 1.5vw, 1rem); }
-.tarot-result { width: clamp(5.1rem, 19%, 8rem); margin: .5rem 0 0; text-align: center; }
+.tarot-results {
+  display: grid;
+  grid-template-columns: repeat(var(--layout-columns, 2), minmax(0, 1fr));
+  width: min(100%, calc(var(--layout-columns, 2) * 3.5rem));
+  margin-inline: auto;
+  gap: .55rem .22rem;
+  align-items: start;
+}
+.tarot-slot { min-width: 0; text-align: center; }
+.tarot-slot-outline {
+  aspect-ratio: .62;
+  display: grid;
+  place-items: center;
+  border-radius: .45rem;
+  border: 1px dashed var(--gold);
+  background: var(--pill);
+  color: var(--muted);
+}
+.tarot-slot-label { display: block; padding-top: .4rem; color: var(--muted); }
+.tarot-result { margin: 0; text-align: center; }
+.tarot-result .tarot-flip-scene { position: relative; z-index: 1; transform-origin: top left; }
+.tarot-stage, .tarot-reading { scroll-margin-block-start: 4.5rem; }
 .tarot-result figcaption { display: grid; justify-items: center; gap: .17rem; padding: .4rem 0; }
 .tarot-result small { color: var(--muted); }
 .tarot-orientation { background: var(--pill); color: var(--ink); border: 1px solid var(--gold); border-radius: 1rem; padding: .05rem .5rem; }
@@ -143,21 +163,18 @@ body.tarot-overlay { background: transparent; margin: 0; }
 }
 
 @media (min-width: 760px) {
-  .tarot-overlay .tarot-stage {
+  .daily-tarot .tarot-stage {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 34%);
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 47%);
     align-items: start;
     gap: 1rem;
   }
 
-  .tarot-overlay .tarot-result { width: clamp(4.8rem, 42%, 6rem); }
+
 }
 
 .daily-tarot [hidden] { display: none !important; }
 .daily-tarot .tarot-stage[data-complete] { display: block; }
-.daily-tarot .tarot-stage[data-complete] .tarot-result {
-  width: clamp(4.3rem, 20%, 7.5rem);
-}
 .daily-tarot .tarot-reading {
   margin-top: 1rem;
   padding: .8rem 1rem;
@@ -184,4 +201,11 @@ body.tarot-overlay { background: transparent; margin: 0; }
   z-index: 4;
   inset-block-start: calc(14px + clamp(.8rem, 2.5vw, 1.6rem));
   inset-inline-end: calc(14px + clamp(.8rem, 2.5vw, 1.6rem));
+}
+
+.daily-tarot .tarot-stage[data-complete] .tarot-results:is(
+  [data-spread="choice"], [data-spread="relationship"], [data-spread="horseshoe"],
+  [data-spread="celtic_cross"], [data-spread="year_ahead"]
+) {
+  width: min(100%, calc(var(--layout-columns) * 2.45rem));
 }

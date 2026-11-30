@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.11
+
+- Add five sourced spreads and show labeled layouts during selection.
+- Animate each card into place and automatically scroll to the finished spread or reading.
+
 ## 0.3.10
 
 - Standardize spoken readings and require observable framing for third-party positions.
