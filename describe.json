@@ -1,0 +1,85 @@
+{
+  "tools": [
+    {
+      "name": "tarot_today",
+      "description": "Get today's locked Daily Tarot card from the 78-card Rider-Waite deck. Draws and locks the first card if not yet drawn today; returns the same locked card on subsequent calls today.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "获取今日「每日一抽」塔罗牌（当天首次抽取后锁定，再次查询返回同一张）。",
+        "en": "Returns today's locked Daily Tarot card (draws on first call of the day)."
+      }
+    },
+    {
+      "name": "tarot_draw",
+      "description": "Draw tarot cards from the 78-card Rider-Waite deck. Supports \"daily\" (single card locked for today) and \"timeline\" (3-card Past/Present/Future spread).",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "spread": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "timeline"
+            ],
+            "description": "Spread to draw: \"daily\" (single locked card) or \"timeline\" (Past / Present / Future)."
+          },
+          "question": {
+            "type": "string",
+            "description": "Optional user question or topic for the reading."
+          }
+        },
+        "required": [
+          "spread"
+        ]
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "使用完整 78 张韦特塔罗牌阵抽牌，支持每日一抽（daily）与时间流牌阵（timeline：过去/现在/未来）。",
+        "en": "Draws from the 78-card Rider-Waite deck using \"daily\" or \"timeline\" (Past/Present/Future) spread."
+      }
+    },
+    {
+      "name": "tarot_card_info",
+      "description": "Look up Rider-Waite tarot card imagery and upright/reversed meanings on demand by card ID (e.g. \"major-00\", \"cups-05\") or Chinese/English card name.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "type": "string",
+            "description": "Card ID (e.g. \"major-00\", \"wands-01\") or card name in Chinese/English (e.g. \"愚者\", \"The Fool\", \"圣杯五\")."
+          }
+        },
+        "required": [
+          "card"
+        ]
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "按牌 ID 或中英文牌名按需查询某张韦特塔罗的经典画面意象与正逆位精简释义。",
+        "en": "Looks up Rider-Waite imagery and upright/reversed meanings for a specific card on demand."
+      }
+    }
+  ],
+  "events": [],
+  "prompts": [
+    {
+      "key": "worlds.daily-tarot.envPrompt",
+      "title": "Daily Tarot · 环境提示词",
+      "role": "envPrompt",
+      "content": "你手边有一副完整的 78 张韦特塔罗牌（{{daily-tarot.today}}，逆位设置：{{daily-tarot.allowReversed}}）。当用户想看今日运势或每日指引时调用 `tarot_today`（同一天只锁定第一张，重复查询会返回同一张牌）；当用户想针对具体问题看过去、现在与未来的走向时调用 `tarot_draw` 并传入 `timeline`。抽牌工具只返回精简的牌名、正逆位和核心关键词以节省上下文；若需要确认某张牌（尤其是小阿卡纳）的韦特画面意象或正逆位细节，可按需调用 `tarot_card_info` 查询，再结合用户语境用你自己的语气自然地解读。\n"
+    }
+  ]
+}
