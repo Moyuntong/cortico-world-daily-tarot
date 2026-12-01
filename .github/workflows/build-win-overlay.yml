@@ -2,6 +2,14 @@ name: Build Windows tarot overlay
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: npm version to package (leave empty for build only)
+        type: string
+      publish_npm:
+        description: Publish the validated archive to npm
+        type: boolean
+        default: false
   push:
     branches: [master]
     tags: ['v*']
@@ -37,3 +45,71 @@ jobs:
           name: tarot-overlay-win32
           path: artifact/
           if-no-files-found: error
+
+  package:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.release_version != ''
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate version and build
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          node -e 'const p = require("./package.json"); if (p.version !== process.env.RELEASE_VERSION || !/^\d+\.\d+\.\d+$/.test(p.version)) process.exit(1)'
+          npm install -g "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - uses: actions/download-artifact@v5
+        with:
+          name: tarot-overlay-win32
+      - name: Pack and verify release files
+        run: |
+          npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP" > "$RUNNER_TEMP/pack.json"
+          node <<'NODE'
+          const { readFileSync } = require('node:fs');
+          const [pack] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/pack.json', 'utf8'));
+          const paths = pack.files.map(file => file.path);
+          const required = ['overlay/tarot-overlay-win32.exe', 'overlay/tarot-overlay-macos', 'overlay/index.html',
+            'dist/webui.js', 'dist/webui.css', 'dist/overlay.js', 'dist/overlay.css', 'describe.json'];
+          const missing = required.filter(path => !paths.includes(path));
+          const cards = paths.filter(path => /^assets\/cards\/.*\.jpg$/.test(path)).length;
+          if (missing.length || cards !== 156) throw new Error(JSON.stringify({ missing, cards }));
+          console.log(JSON.stringify({ size: pack.size, fileCount: paths.length, cards }));
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-release
+          path: ${{ runner.temp }}/cortico-world-daily-tarot-*.tgz
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish_npm
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    concurrency:
+      group: npm-release-cortico-world-daily-tarot
+      cancel-in-progress: false
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-release
+      - name: Publish via npm trusted publishing
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: npm publish "./cortico-world-daily-tarot-${RELEASE_VERSION}.tgz" --access public --ignore-scripts
