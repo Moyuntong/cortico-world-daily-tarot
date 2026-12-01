@@ -5,9 +5,12 @@ import type { SpreadId } from '../spread-catalog.ts';
 const root = document.querySelector<HTMLElement>('#tarot-root')!;
 const token = location.hash.slice(1);
 const controller = new AbortController();
-const native = (window as Window & {
-  webkit?: { messageHandlers?: { tarot?: { postMessage(message: string): void } } };
-}).webkit?.messageHandlers?.tarot;
+type NativeBridge = { postMessage(message: 'ready' | 'close'): void };
+const nativeWindow = window as Window & {
+  webkit?: { messageHandlers?: { tarot?: NativeBridge } };
+  chrome?: { webview?: NativeBridge };
+};
+const native = nativeWindow.webkit?.messageHandlers?.tarot ?? nativeWindow.chrome?.webview;
 
 async function api<T>(path: string, body: object = {}): Promise<T> {
   const response = await fetch('/api/' + path, {

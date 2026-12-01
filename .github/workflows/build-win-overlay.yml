@@ -1,0 +1,39 @@
+name: Build Windows tarot overlay
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    tags: ['v*']
+    paths:
+      - 'overlay/win32/**'
+      - '.github/workflows/build-win-overlay.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build self-contained Windows x64 helper
+        shell: pwsh
+        run: |
+          dotnet publish overlay/win32/TarotOverlay.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path artifact/overlay -Force
+          Copy-Item publish/tarot-overlay-win32.exe artifact/overlay/
+          if (Test-Path publish/WebView2Loader.dll) {
+            Copy-Item publish/WebView2Loader.dll artifact/overlay/
+          }
+      - name: Verify WebView2 startup and close protocol
+        run: node overlay/win32/smoke.mjs artifact/overlay/tarot-overlay-win32.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tarot-overlay-win32
+          path: artifact/
+          if-no-files-found: error

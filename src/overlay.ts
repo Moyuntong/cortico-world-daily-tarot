@@ -122,8 +122,10 @@ export class TarotOverlay {
   async open(spread: SpreadId, question?: string): Promise<{ url: string; mode: 'overlay' | 'browser' | 'link' }> {
     const url = await this.createLink(spread, question);
 
-    if (process.platform === 'darwin') {
-      const binary = await (this.native ??= this.prepareNative());
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      const binary = process.platform === 'win32'
+        ? await this.windowsHelper()
+        : await (this.native ??= this.prepareNative());
       if (binary && !this.stopped) {
         const helper = this.launch(binary, [url]);
         if (await this.waitFor(helper, 7000, true)) {
@@ -131,6 +133,8 @@ export class TarotOverlay {
         }
       }
     }
+    if (this.stopped) throw new Error('牌桌服务已经关闭');
+    if (process.platform === 'win32' && await this.openEdge(url)) return { url, mode: 'browser' };
     if (this.stopped) throw new Error('牌桌服务已经关闭');
     const opener = process.platform === 'darwin' ? ['/usr/bin/open']
       : process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler']
@@ -253,10 +257,38 @@ export class TarotOverlay {
         let output = '';
         child.stdout?.on('data', (chunk) => {
           output = (output + String(chunk)).slice(-1024);
-          if (output.includes('READY\n')) finish(true);
+          if (/(?:^|\n)READY\r?\n/.test(output)) finish(true);
         });
       }
     });
+  }
+
+  private async windowsHelper(): Promise<string | undefined> {
+    const binary = join(ROOT, 'overlay', 'tarot-overlay-win32.exe');
+    return access(binary).then(() => binary, () => undefined);
+  }
+
+  private async openEdge(url: string): Promise<boolean> {
+    const locations = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA];
+    const candidates = locations.flatMap((base) => base ? [join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe')] : []);
+    for (const command of [...new Set(candidates), 'msedge.exe']) {
+      if (this.stopped) return false;
+      const child = this.launch(command, ['--app=' + url]);
+      const opened = await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(true), 1200);
+        const finish = (ok: boolean) => { clearTimeout(timer); resolve(ok); };
+        child.once('error', () => finish(false));
+        child.once('close', (code) => finish(code === 0));
+      });
+      if (opened) {
+        // Edge can be a shared browser process. Leave its lifetime to the user.
+        this.children.delete(child);
+        child.stdout?.destroy();
+        child.unref();
+        return true;
+      }
+    }
+    return false;
   }
 
   private async prepareNative(): Promise<string | undefined> {

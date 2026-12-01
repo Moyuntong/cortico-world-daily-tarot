@@ -44,7 +44,11 @@
     "describe.json",
     "assets",
     "docs",
-    "overlay"
+    "overlay/index.html",
+    "overlay/main.swift",
+    "overlay/tarot-overlay-macos",
+    "overlay/tarot-overlay-win32.exe",
+    "overlay/WebView2Loader.dll"
   ],
   "scripts": {
     "test": "vitest run",

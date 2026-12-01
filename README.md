@@ -38,7 +38,7 @@
 
 ## 箱庭与资料
 
-箱庭服务在打开牌桌时绑定 `127.0.0.1` 随机端口。安装包含适用于 macOS 12 及以上、支持 Apple Silicon 和 Intel 的透明 AppKit/WKWebView 小助手。开发副本缺少程序时，可用 Swift 命令行工具从源码构建（`sh scripts/build-native.sh`）。浮窗贴在桌面上方，翻完后，牌按牌位排开，下方同步桌宠在这次解牌中实际说出的文字。箱庭会保留供回看。可用牌桌「关闭」按钮或 Esc 退出。无法打开浮窗时，工具会返回有效期为 30 分钟的本机链接并尝试打开浏览器。WebUI 牌桌同样可用。
+箱庭服务在打开牌桌时绑定 `127.0.0.1` 随机端口。安装包含适用于 macOS 12 及以上、支持 Apple Silicon 和 Intel 的透明 AppKit/WKWebView 小助手。开发副本缺少程序时，可用 Swift 命令行工具从源码构建（`sh scripts/build-native.sh`）。浮窗贴在桌面上方，翻完后，牌按牌位排开，下方同步桌宠在这次解牌中实际说出的文字。箱庭会保留供回看。可用牌桌「关闭」按钮或 Esc 退出。无法打开浮窗时，工具会返回有效期为 30 分钟的本机链接并尝试打开浏览器。WebUI 牌桌同样可用。 Windows x64 发布包装入原生助手后，优先使用 WebView2 透明浮窗。缺少助手或 WebView2 运行时会依次尝试 Edge 应用模式和默认浏览器。
 
 牌图由 Pamela Colman Smith 绘制，使用Wikimedia Commons 标注为 1910 年 Pamela-A 版的公版扫描，安装包内包含全部 78 张 JPEG。中文优先使用系统已有的 Noto Serif SC 或霞鹜文楷，英文字体优先使用 Cinzel，缺少字体时使用系统后备字体。运行时无需下载。
 
@@ -61,3 +61,7 @@ pnpm test
 ## 更新频次
 
 每两周汇总一次有实质改动的功能更新。影响抽牌、记录或兼容性的故障按需发补丁，无实质变化时顺延公告。
+
+### Windows 箱庭打包
+
+`Build Windows tarot overlay` 工作流可手动运行，也会随版本标签构建。下载 `tarot-overlay-win32` 产物并解压到仓库根目录，将产物内的 `overlay/tarot-overlay-win32.exe` 及随附的 `WebView2Loader.dll`（若有）放入现有 `overlay/`，再检查 `npm pack --dry-run` 的文件清单。助手自带 .NET 运行时，Windows 仍须有 Microsoft Edge WebView2 Runtime。
