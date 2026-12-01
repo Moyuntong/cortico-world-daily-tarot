@@ -97,7 +97,7 @@ internal static class Program
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine(error.Message);
+                Console.Error.WriteLine(error);
                 app.Shutdown(1);
             }
         };
