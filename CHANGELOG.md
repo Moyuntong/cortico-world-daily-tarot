@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.21
+
+- Windows x64 新增置顶透明 WebView2 塔罗箱庭。缺少浮窗助手或 WebView2 Runtime 时，依次尝试 Edge 应用模式和默认浏览器。
+
 ## 0.3.20
 
 - 首次发布到 npm，补齐仓库地址、中英文市场介绍与兼容性标注。
