@@ -1,11 +1,12 @@
 import AppKit
 import WebKit
+import UniformTypeIdentifiers
 
 final class TarotPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSWindowDelegate {
+final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSWindowDelegate {
     let url: URL
     var window: NSWindow?
     var ready = false
@@ -16,6 +17,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name: "tarot")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "saveTarotPNG")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
         view.setValue(false, forKey: "drawsBackground")
@@ -66,6 +68,38 @@ final class Overlay: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             fflush(stdout)
         } else if command == "close" {
             NSApp.terminate(nil)
+        }
+    }
+
+    // WKWebView has no download shelf. Keep the destination entirely in the system save dialog.
+    private var saving = false
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.name == "saveTarotPNG", message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.host == url.host,
+              message.frameInfo.securityOrigin.port == url.port, !saving,
+              let owner = window, let encoded = message.body as? String, encoded.utf8.count < 10_000_000,
+              let data = Data(base64Encoded: encoded),
+              data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]),
+              let image = NSBitmapImageRep(data: data),
+              image.pixelsWide == 1080, image.pixelsHigh == 1440 else {
+            replyHandler(nil, "无效的纪念卡"); return
+        }
+        saving = true
+        let dialog = NSSavePanel()
+        dialog.allowedContentTypes = [.png]
+        dialog.nameFieldStringValue = "Daily-Tarot.png"
+        dialog.canCreateDirectories = true
+        dialog.beginSheetModal(for: owner) { response in
+            self.saving = false
+            guard response == .OK, let destination = dialog.url else {
+                replyHandler(false, nil); return
+            }
+            do {
+                try data.write(to: destination, options: .atomic)
+                replyHandler(true, nil)
+            } catch { replyHandler(nil, "未能保存图片") }
         }
     }
 

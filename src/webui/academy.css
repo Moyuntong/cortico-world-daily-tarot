@@ -1,0 +1,902 @@
+/* All lesson colors inherit the table palette, including contrast for the paper themes. */
+.daily-tarot .dt-panel[data-size='academy'] {
+  width: min(100%, 980px);
+  height: 100%;
+  max-height: 772px;
+  position: relative;
+}
+.daily-tarot .dt-panel[data-size='academy'] .dt-panel-head {
+  padding: 10px 20px;
+  border: 0;
+}
+.daily-tarot .dt-panel[data-size='academy'] .dt-panel-head h3 {
+  font-size: 20px;
+  letter-spacing: 0.14em;
+}
+.daily-tarot .dt-academy {
+  display: flex;
+  flex-flow: column;
+  min-height: 0;
+  flex: 1;
+}
+.daily-tarot .dt-school-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--dt-line);
+  padding: 0 22px 9px;
+  min-height: 43px;
+  gap: 6px;
+}
+.daily-tarot .dt-school-head > .dt-study-tabs {
+  margin: auto;
+  width: 100%;
+}
+.daily-tarot .dt-school-head > .dt-kicker {
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.daily-tarot .dt-school-head > .dt-link {
+  white-space: nowrap;
+}
+.daily-tarot .dt-study-body {
+  padding: 22px 28px;
+  flex: 1;
+  min-height: 0;
+  outline: none;
+}
+.daily-tarot .dt-academy .dt-kicker,
+.daily-tarot .dt-letter .dt-kicker {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+}
+.daily-tarot .dt-study-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.daily-tarot .dt-study-tabs .dt-btn {
+  padding: 7px 14px;
+  min-height: 34px;
+  background: none;
+  border-color: transparent;
+  color: var(--dt-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.daily-tarot .dt-study-tabs .dt-btn[aria-pressed='true'] {
+  background: var(--dt-tint);
+  border-color: var(--dt-goldline);
+  color: var(--dt-accent);
+}
+.daily-tarot .dt-school-head > .dt-study-tabs .dt-btn {
+  font-size: 15px;
+  min-width: 90px;
+}
+.daily-tarot .dt-study-row {
+  display: flex;
+  align-items: center;
+  gap: 7px 10px;
+  flex-wrap: wrap;
+}
+.daily-tarot .dt-study-error {
+  padding: 5px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--dt-accent);
+  border-bottom: 1px solid currentColor;
+}
+.daily-tarot .dt-academy[aria-busy='true'] .dt-btn {
+  pointer-events: none;
+}
+.daily-tarot .dt-academy .dt-study-title {
+  font: 600 clamp(23px, 3.6cqw, 34px)/1.3 var(--dt-serif);
+  margin: 7px 0;
+  letter-spacing: 0.04em;
+}
+.daily-tarot .dt-school-hero,
+.daily-tarot .dt-card-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 76% 30%, var(--dt-glow), transparent 75%),
+    linear-gradient(110deg, var(--dt-sky), var(--dt-surface));
+  border: 1px solid var(--dt-goldline);
+}
+.daily-tarot .dt-school-hero {
+  padding: 24px 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  min-height: 204px;
+}
+.daily-tarot .dt-school-hero:before,
+.daily-tarot .dt-card-stage:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 440px;
+  aspect-ratio: 1;
+  top: 50%;
+  left: 78%;
+  transform: translate(-50%, -50%);
+  opacity: 0.6;
+  border-radius: 50%;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0.4deg, var(--dt-accent) 0 0.28deg, transparent 0.28deg 3deg);
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 0 46%,
+    #000 46.3% 49%,
+    transparent 49.4% 56%,
+    #000 56.4% 57%,
+    transparent 57.5% 64%,
+    #000 64.3% 65%,
+    transparent 65.3%
+  );
+  mask: radial-gradient(
+    circle,
+    transparent 0 46%,
+    #000 46.3% 49%,
+    transparent 49.4% 56%,
+    #000 56.4% 57%,
+    transparent 57.5% 64%,
+    #000 64.3% 65%,
+    transparent 65.3%
+  );
+}
+.daily-tarot .dt-school-hero:after,
+.daily-tarot .dt-card-stage:after {
+  content: '';
+  z-index: -2;
+  position: absolute;
+  width: 311px;
+  aspect-ratio: 1;
+  border: 1px solid var(--dt-goldline);
+  border-radius: 100%;
+  left: 78%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    0 0 0 16px var(--dt-tint),
+    0 0 0 18px var(--dt-line),
+    0 0 0 52px var(--dt-tint);
+}
+.daily-tarot .dt-school-hero p {
+  font-size: 14px;
+  margin: 7px 0 18px;
+}
+.daily-tarot .dt-school-fan {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+.daily-tarot .dt-school-fan .dt-face {
+  position: absolute;
+  width: 99px;
+  height: auto;
+  max-height: none;
+  box-shadow: 0 7px 19px #07041a66;
+  border-radius: 6px;
+  transition: transform 0.38s ease;
+  transform: rotate(4deg);
+}
+.daily-tarot .dt-school-fan .dt-face:first-child {
+  transform: translate(-74%, 13%) rotate(-19deg);
+}
+.daily-tarot .dt-school-fan .dt-face:nth-child(2) {
+  transform: translate(76%, 14%) rotate(23deg);
+}
+.daily-tarot[data-reduced='false'] .dt-school-hero:hover .dt-school-fan .dt-face:last-child {
+  transform: translateY(-6px) rotate(0deg);
+}
+.daily-tarot .dt-chapters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 36px;
+  margin: 25px 0 10px;
+}
+.daily-tarot .dt-chapter h4 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font: 600 19px/1.4 var(--dt-serif);
+  letter-spacing: 0.04em;
+  padding-left: 8px;
+  margin-bottom: 9px;
+  color: var(--dt-ink);
+}
+.daily-tarot .dt-chapter h4 small {
+  font:
+    italic 20px Georgia,
+    serif;
+  min-width: 24px;
+  letter-spacing: 0;
+}
+.daily-tarot .dt-class,
+.daily-tarot .dt-review-item {
+  width: 100%;
+  background: none;
+  border-color: transparent;
+  border-bottom-color: var(--dt-line);
+  border-radius: 0;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  min-height: 42px;
+  padding: 9px 8px;
+}
+.daily-tarot .dt-class small,
+.daily-tarot .dt-review-item small {
+  color: var(--dt-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.daily-tarot .dt-class small:first-child {
+  font:
+    italic 15px Georgia,
+    serif;
+  min-width: 24px;
+}
+.daily-tarot .dt-class small:not(:first-child),
+.daily-tarot .dt-review-item small {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+}
+.daily-tarot .dt-class svg,
+.daily-tarot .dt-review-item svg {
+  width: 15px;
+  opacity: 0.75;
+}
+.daily-tarot .dt-class[data-current='true'],
+.daily-tarot .dt-class[data-done='true'] svg,
+.daily-tarot .dt-review-item[data-retry='true'] {
+  color: var(--dt-accent);
+}
+.daily-tarot .dt-class[data-current='true'] {
+  background: var(--dt-tint);
+  border-radius: 8px;
+  border-color: var(--dt-goldline);
+}
+.daily-tarot .dt-school-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  gap: 6px;
+}
+.daily-tarot .dt-school-page .dt-study-tabs {
+  margin: 12px 0;
+}
+.daily-tarot .dt-school-deck {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.daily-tarot .dt-practice-item {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  padding: 10px 6px;
+  gap: 7px;
+  background: transparent;
+  border-color: transparent;
+}
+.daily-tarot .dt-practice-item .dt-face {
+  width: 86%;
+  max-width: 100px;
+  height: auto;
+  max-height: none;
+}
+.daily-tarot .dt-practice-item small {
+  position: absolute;
+  right: 5px;
+  bottom: 38px;
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-goldline);
+  font-size: 11px;
+  color: var(--dt-accent);
+  padding: 3px 8px;
+  border-radius: 9px;
+}
+.daily-tarot .dt-page-numbers {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.daily-tarot .dt-page-numbers .dt-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+}
+.daily-tarot .dt-study-intro {
+  padding: 5px 0 15px;
+}
+.daily-tarot .dt-noteblock,
+.daily-tarot .dt-letter,
+.daily-tarot .dt-example,
+.daily-tarot .dt-feedback,
+.daily-tarot .dt-tutor-line:not(:empty) {
+  padding: 14px 18px;
+  background: var(--dt-tint);
+  border-left: 2px solid var(--dt-accent);
+  border-radius: 2px 12px 12px 2px;
+  margin: 14px 0;
+}
+.daily-tarot .dt-noteblock p,
+.daily-tarot .dt-letter .dt-quote {
+  white-space: pre-wrap;
+  color: var(--dt-ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.daily-tarot .dt-letter h4 {
+  font: 600 24px/1.4 var(--dt-serif);
+  margin-top: 9px;
+}
+.daily-tarot .dt-letter .dt-quote {
+  border-top: 1px solid var(--dt-line);
+  padding-top: 12px;
+}
+.daily-tarot .dt-coach .dt-toggle {
+  justify-content: space-between;
+  width: 100%;
+  margin: 6px 0;
+  padding-left: 0;
+}
+.daily-tarot .dt-coach .dt-tips {
+  font-size: 13px;
+}
+.daily-tarot .dt-coach .dt-coach-status {
+  color: var(--dt-accent);
+}
+.daily-tarot .dt-coach .dt-coach-status svg {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.daily-tarot .dt-coach .dt-coach-status span {
+  display: block;
+  margin: 7px 0;
+  font: 600 19px/1.7 var(--dt-serif);
+  color: var(--dt-ink);
+}
+.daily-tarot .dt-lesson {
+  display: grid;
+  grid-template-columns: minmax(220px, 37%) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 3cqw, 38px);
+}
+.daily-tarot .dt-card-stage {
+  position: sticky;
+  top: 0;
+  padding: 26px 16px 19px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: radial-gradient(ellipse at 50% 50%, var(--dt-glow), var(--dt-sky));
+  gap: 8px;
+}
+.daily-tarot .dt-card-stage:before,
+.daily-tarot .dt-card-stage:after {
+  left: 50%;
+  top: 45%;
+}
+.daily-tarot .dt-card-stage strong {
+  font: 600 20px/1.3 var(--dt-serif);
+  letter-spacing: 0.16em;
+  margin-top: 9px;
+}
+.daily-tarot .dt-paper,
+.daily-tarot .dt-paper:not(:disabled):hover {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: zoom-in;
+  position: relative;
+  border-radius: 8px;
+}
+.daily-tarot .dt-paper span {
+  display: none;
+}
+.daily-tarot .dt-paper .dt-face {
+  width: auto;
+  height: clamp(210px, 41vh, 371px);
+  max-width: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+.daily-tarot .dt-workbench {
+  min-width: 0;
+  padding: 5px 0 10px;
+}
+.daily-tarot .dt-workbench .dt-study-title {
+  font-size: clamp(22px, 3.1cqw, 30px);
+}
+.daily-tarot .dt-workbench .dt-study-tabs {
+  gap: 2px 4px;
+}
+.daily-tarot .dt-workbench .dt-study-tabs .dt-btn {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.daily-tarot .dt-prompt {
+  font: 600 19px/1.65 var(--dt-serif);
+  margin: 14px 0;
+}
+.daily-tarot .dt-academy .dt-observation {
+  display: block;
+  min-height: 73px;
+  font-size: 14px;
+  line-height: 1.65;
+  resize: vertical;
+  background: var(--dt-tint);
+  padding: 12px 14px;
+}
+.daily-tarot .dt-private {
+  justify-content: space-between;
+  min-height: 35px;
+  margin: 3px 0 9px;
+  color: var(--dt-muted);
+}
+.daily-tarot .dt-private + .dt-study-row {
+  border-bottom: 1px solid var(--dt-line);
+  padding-bottom: 12px;
+  margin-bottom: 13px;
+}
+.daily-tarot .dt-reader small {
+  display: block;
+  color: var(--dt-muted);
+}
+.daily-tarot .dt-reader small:empty {
+  display: none;
+}
+.daily-tarot .dt-guidebox {
+  margin-top: 8px;
+}
+.daily-tarot .dt-study-cue {
+  border-left: 2px solid var(--dt-accent);
+  padding: 9px 14px 7px;
+  margin: 7px 0 9px;
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--dt-accent) 7%, transparent);
+}
+.daily-tarot .dt-study-cue p {
+  margin: 0 0 3px;
+  font-size: 15px;
+  line-height: 1.72;
+}
+.daily-tarot .dt-hint-chip {
+  display: inline-flex;
+  border-radius: 20px;
+  border: 1px solid var(--dt-goldline);
+  font-size: 13px;
+  color: var(--dt-accent);
+  padding: 3px 10px;
+  margin: 4px;
+}
+.daily-tarot .dt-answer-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+.daily-tarot .dt-option {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  gap: 12px;
+}
+.daily-tarot .dt-option i {
+  font:
+    italic 18px Georgia,
+    serif;
+  color: var(--dt-accent);
+  text-align: center;
+  min-width: 20px;
+}
+.daily-tarot .dt-option:disabled {
+  opacity: 0.68;
+}
+.daily-tarot .dt-option[data-selected='yes'],
+.daily-tarot .dt-option[data-selected='no'] {
+  color: var(--dt-accent);
+  border-color: currentColor;
+  opacity: 1;
+}
+.daily-tarot .dt-option[data-selected='no'] {
+  border-style: dashed;
+}
+.daily-tarot .dt-feedback {
+  margin-top: 12px;
+}
+.daily-tarot .dt-feedback strong {
+  font: 600 18px/1.6 var(--dt-serif);
+  color: var(--dt-accent);
+}
+.daily-tarot .dt-earlier summary {
+  cursor: pointer;
+  padding: 12px 0;
+  list-style-position: inside;
+  color: var(--dt-muted);
+}
+.daily-tarot .dt-after .dt-study-row {
+  margin: 12px 0;
+}
+.daily-tarot .dt-loupe {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 100%;
+}
+.daily-tarot .dt-enlarged {
+  display: flex;
+  background: var(--dt-sky);
+  height: min(58vh, 596px);
+  overflow: auto;
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.daily-tarot .dt-zoom-inner {
+  margin: auto;
+  flex: none;
+}
+.daily-tarot .dt-zoom-inner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+}
+.daily-tarot .dt-loupe .dt-study-row {
+  justify-content: center;
+}
+.daily-tarot .dt-loupe .dt-study-row input[type='range'] {
+  flex: 1;
+  max-width: 240px;
+  min-width: 80px;
+  accent-color: var(--dt-accent);
+  padding: 0;
+}
+@media (max-height: 690px) {
+  .daily-tarot .dt-panel[data-size='academy'] .dt-panel-head {
+    padding: 4px 14px;
+  }
+  .daily-tarot .dt-study-body {
+    padding: 14px 20px;
+  }
+  .daily-tarot .dt-enlarged {
+    height: 50vh;
+  }
+  .daily-tarot .dt-school-hero {
+    padding: 16px 22px;
+    min-height: 174px;
+  }
+}
+@container tarot (max-width:910px) {
+  .daily-tarot .dt-school-head {
+    padding: 0 12px 7px;
+  }
+  .daily-tarot .dt-school-hero {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    padding: 18px 22px;
+  }
+  .daily-tarot .dt-school-fan .dt-face {
+    width: 75px;
+  }
+  .daily-tarot .dt-study-body {
+    padding: 16px 18px;
+  }
+  .daily-tarot .dt-chapters {
+    gap: 20px;
+  }
+  .daily-tarot .dt-class small:nth-child(3) {
+    display: none;
+  }
+  .daily-tarot .dt-class svg {
+    margin-left: auto;
+  }
+  .daily-tarot .dt-school-deck {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .daily-tarot .dt-lesson {
+    grid-template-columns: minmax(165px, 35%) minmax(0, 1fr);
+    gap: 17px;
+  }
+  .daily-tarot .dt-card-stage {
+    padding: 17px 12px;
+  }
+  .daily-tarot .dt-paper .dt-face {
+    height: auto;
+    width: min(100%, 192px);
+    max-height: 39vh;
+  }
+  .daily-tarot .dt-workbench .dt-study-row {
+    gap: 5px;
+  }
+  .daily-tarot .dt-study-row .dt-btn {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+@container tarot (max-width:680px) {
+  .daily-tarot .dt-panel[data-size='academy'] .dt-panel-head {
+    padding: 5px 12px;
+  }
+  .daily-tarot .dt-school-head > .dt-study-tabs {
+    gap: 3px;
+    justify-content: space-between;
+  }
+  .daily-tarot .dt-school-head > .dt-study-tabs .dt-btn {
+    min-width: 0;
+    font-size: 13px;
+    padding: 6px 8px;
+    gap: 0;
+    flex: 1;
+  }
+  .daily-tarot .dt-school-head {
+    padding: 0 10px 5px;
+    min-height: 39px;
+  }
+  .daily-tarot .dt-school-head > .dt-kicker {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .daily-tarot .dt-school-head > .dt-link {
+    font-size: 12px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .daily-tarot .dt-study-body {
+    padding: 13px;
+  }
+  .daily-tarot .dt-school-hero {
+    display: block;
+    min-height: 172px;
+    padding: 16px;
+  }
+  .daily-tarot .dt-school-hero > div:first-child {
+    position: relative;
+    z-index: 1;
+  }
+  .daily-tarot .dt-school-hero .dt-study-title {
+    max-width: 70%;
+    font-size: 21px;
+  }
+  .daily-tarot .dt-school-hero p {
+    max-width: 65%;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+  .daily-tarot .dt-school-fan {
+    position: absolute;
+    top: 39%;
+    right: 15%;
+  }
+  .daily-tarot .dt-school-fan .dt-face {
+    width: 52px;
+  }
+  .daily-tarot .dt-school-fan .dt-face:first-child {
+    transform: translate(-40%, 13%) rotate(-14deg);
+  }
+  .daily-tarot .dt-school-hero:before,
+  .daily-tarot .dt-school-hero:after {
+    left: 95%;
+    opacity: 0.32;
+  }
+  .daily-tarot .dt-chapters,
+  .daily-tarot .dt-lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .daily-tarot .dt-card-stage {
+    position: relative;
+    gap: 4px;
+    padding: 12px 0 8px;
+  }
+  .daily-tarot .dt-paper .dt-face {
+    height: min(26vh, 195px);
+    width: auto;
+  }
+  .daily-tarot .dt-card-stage strong {
+    font-size: 17px;
+    margin-top: 3px;
+  }
+  .daily-tarot .dt-card-stage .dt-kicker {
+    display: none;
+  }
+  .daily-tarot .dt-workbench {
+    padding-top: 0;
+  }
+  .daily-tarot .dt-workbench .dt-study-title {
+    font-size: 22px;
+  }
+  .daily-tarot .dt-prompt {
+    font-size: 17px;
+    margin: 8px 0;
+  }
+  .daily-tarot .dt-school-deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .daily-tarot .dt-school-page .dt-study-tabs {
+    gap: 2px;
+  }
+  .daily-tarot .dt-school-page .dt-study-tabs .dt-btn {
+    padding: 5px 7px;
+    min-height: 32px;
+  }
+  .daily-tarot .dt-school-page .dt-kicker {
+    font-size: 11px;
+  }
+  .daily-tarot .dt-review-item small {
+    font-size: 11px;
+  }
+}
+@container tarot (max-width:408px) {
+  .daily-tarot .dt-school-head > .dt-link svg {
+    display: none;
+  }
+  .daily-tarot .dt-school-deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .daily-tarot .dt-study-tabs .dt-btn {
+    padding: 4px 5px;
+  }
+  .daily-tarot .dt-school-hero .dt-btn {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .daily-tarot .dt-school-fan .dt-face {
+    width: 43px;
+  }
+  .daily-tarot .dt-school-hero .dt-kicker {
+    letter-spacing: 0;
+  }
+  .daily-tarot .dt-lesson .dt-main {
+    padding: 7px;
+  }
+  .daily-tarot .dt-lesson .dt-link {
+    padding: 5px;
+    gap: 4px;
+  }
+}
+@container tarot (max-width:330px) {
+  .daily-tarot .dt-study-row {
+    gap: 4px;
+  }
+}
+.daily-tarot .dt-answer-list > strong {
+  font: 600 17px/1.6 var(--dt-serif);
+  margin-bottom: 2px;
+}
+.daily-tarot .dt-review-art {
+  width: 104px;
+  height: auto;
+  display: block;
+  margin: 0 auto 12px;
+  box-shadow: 0 5px 15px #0003;
+}
+.daily-tarot .dt-revisit summary {
+  cursor: pointer;
+  color: var(--dt-accent);
+  padding: 4px 0;
+}
+.daily-tarot .dt-revisit .dt-study-tabs,
+.daily-tarot .dt-revisit .dt-study-row {
+  margin: 12px 0;
+}
+.daily-tarot .dt-revisit .dt-study-tabs .dt-btn {
+  padding: 6px 9px;
+}
+.daily-tarot .dt-cardBack {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.daily-tarot .dt-cardBack canvas {
+  width: 52%;
+  max-width: 62px;
+}
+.daily-tarot .dt-theme {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.daily-tarot .dt-cardFace .dt-btn {
+  white-space: normal;
+}
+@container tarot (max-width:390px) {
+  .daily-tarot .dt-theme .dt-btn,
+  .daily-tarot .dt-accent .dt-btn {
+    font-size: 12px;
+    gap: 3px;
+  }
+}
+.daily-tarot .dt-study-tabs.dt-categories {
+  gap: 3px;
+  padding: 12px 16px 6px;
+}
+.daily-tarot .dt-study-tabs.dt-categories .dt-btn {
+  padding: 7px 12px;
+  font-size: 14px;
+}
+@container tarot (max-width:500px) {
+  .daily-tarot .dt-study-tabs.dt-categories {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 6px 8px 2px;
+  }
+  .daily-tarot .dt-study-tabs.dt-categories .dt-btn {
+    padding: 4px;
+    font-size: 13px;
+  }
+  .daily-tarot .dt-type-grid .dt-spread-tile span {
+    font-size: 15px;
+  }
+}
+.daily-tarot .dt-compare {
+  grid-template-columns: minmax(230px, 46%) minmax(0, 1fr);
+}
+.daily-tarot .dt-double {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.daily-tarot .dt-pair-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.daily-tarot .dt-pair-side .dt-paper .dt-face {
+  max-width: 100%;
+  height: auto;
+  width: 100%;
+}
+.daily-tarot .dt-pair-side strong {
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  margin-top: 3px;
+}
+.daily-tarot .dt-picknames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.daily-tarot .dt-compare .dt-study-row {
+  margin-bottom: 9px;
+}
+.daily-tarot .dt-compare .dt-observation + .dt-study-row {
+  justify-content: space-between;
+  margin: 5px 0 16px;
+}
+@container tarot (max-width:680px) {
+  .daily-tarot .dt-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .daily-tarot .dt-double {
+    padding: 10px 12px 6px;
+  }
+  .daily-tarot .dt-pair-side .dt-paper .dt-face {
+    height: min(24vh, 181px);
+    width: auto;
+  }
+  .daily-tarot .dt-pair-side {
+    gap: 1px;
+  }
+  .daily-tarot .dt-pair-side strong {
+    font-size: 14px;
+  }
+}

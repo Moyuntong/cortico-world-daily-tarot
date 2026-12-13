@@ -25,6 +25,14 @@ it.each([
   ['我最近感觉不太对，但也说不上来', undefined],
   ['留在原地还是去另一个城市？', 'choice'],
   ['我还是觉得不太踏实', undefined],
+  ['我是不是想多了？', 'lens'],
+  ['朋友没回消息，是我想多了吗？', 'lens'],
+  ['他还没回消息，是不是我想多了？', 'lens'],
+  ['怎么把事实和联想分开', 'lens'],
+  ['我是不是想多看两张牌', undefined],
+  ['是不是我想多做几道练习', undefined],
+  ['我不太敢拒绝别人', 'boundary'],
+  ['没有灵感怎么办', 'creative'],
 ])('recommends a spread for %s only when there is a recognizable intent', (question, spread) => {
   expect(recommendSpread(question)?.spread).toBe(spread);
 });

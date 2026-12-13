@@ -1,4 +1,4 @@
-export type SpreadId = 'daily' | 'timeline' | 'choice' | 'mind_body_spirit' | 'relationship' | 'career' | 'situation_action' | 'resources_action' | 'horseshoe' | 'celtic_cross' | 'year_ahead';
+export type SpreadId = 'daily' | 'timeline' | 'choice' | 'mind_body_spirit' | 'relationship' | 'career' | 'situation_action' | 'resources_action' | 'horseshoe' | 'celtic_cross' | 'year_ahead' | 'lens' | 'mirror' | 'boundary' | 'week_review' | 'creative';
 
 export interface SpreadPosition {
   index: number;
@@ -62,6 +62,21 @@ export const SPREADS: Readonly<Record<SpreadId, SpreadSpec>> = {
   resources_action: spread('resources_action', '助力·挑战·行动', 'Resources, Challenges, Action', '遇到卡点时梳理手边资源与行动。', [
     ['已有助力', 'Resources'], ['当前挑战', 'Challenge'], ['可尝试的行动', 'Action'],
   ]),
+  lens: spread('lens', '事实与联想', 'Fact and Inference', '区分眼前线索、自己的推测与核实方法。', [
+    ['看见了什么', 'Observation'], ['联想到什么', 'Inference'], ['怎样核实', 'Verification'],
+  ]),
+  mirror: spread('mirror', '镜中两面', 'Two Perspectives', '同一件事，试试两种都说得通的解释。', [
+    ['第一反应', 'First response'], ['另一种可能', 'Alternative'],
+  ]),
+  boundary: spread('boundary', '我的边界', 'Personal Boundaries', '理清自己的责任、可协商处与不必代劳的部分。', [
+    ['我的需要', 'Need'], ['我的责任', 'Mine'], ['交还给对方', 'Theirs'], ['一句沟通', 'Conversation'],
+  ]),
+  week_review: spread('week_review', '一周回望', 'Weekly Retrospective', '回看一周，用能核实的变化安排下一次尝试。', [
+    ['本周片段', 'Moment'], ['消耗', 'Cost'], ['补给', 'Support'], ['留下', 'Keep'], ['下次观察', 'Next check'],
+  ]),
+  creative: spread('creative', '创意工坊', 'Creative Workshop', '为一个想法找素材、试作品，再收集反馈。', [
+    ['火花', 'Spark'], ['现成材料', 'Materials'], ['限制条件', 'Constraint'], ['不同做法', 'Variation'], ['小样', 'Prototype'], ['反馈', 'Feedback'],
+  ]),
   horseshoe: spread('horseshoe', '马蹄牌阵', 'Horseshoe', '多角度整理一个具体问题。', [
     ['过去', 'Past'], ['现状', 'Present'], ['待核实因素', 'Unseen Factors'], ['当前阻碍', 'Obstacles'],
     ['外部影响', 'External Influences'], ['可尝试的行动', 'Action'], ['条件走向', 'Potential Outcome'],
@@ -99,6 +114,11 @@ const POSITION_GUIDANCE: Record<SpreadId, string[]> = {
   career: ['已有的能力、经验与积累。', '当前需要处理的困难或限制。', '可主动争取的人、工具与机会。', '在现有条件下可着手的近期方向。'],
   situation_action: ['此刻能观察到的状况。', '你可以考虑的小步尝试。', '如果采取该行动，可以观察哪些变化。'],
   resources_action: ['手边已有的能力或资源。', '此刻需要面对的限制。', '如何运用已有助力应对挑战。'],
+  lens: ['只描述可复述的画面或已经发生的事。', '把可能的解释写成猜想，并提出另一种解释。', '选一件能支持或推翻猜想的小事。'],
+  mirror: ['哪种解释最先浮现，哪些细节支持它？', '寻找被漏看的线索，提出一个不同的解释。'],
+  boundary: ['我实际需要什么？', '我能承诺、也愿意负责的是哪一部分？', '哪些决定要留给对方？只依据对方说过或做过的事。', '把观察、感受和具体请求连成一句话。'],
+  week_review: ['哪件具体的小事值得复盘？', '哪部分用力最多？', '什么帮我恢复了一些余力？', '想保留哪一小段做法？', '一周后，什么变化能说明做法有用？'],
+  creative: ['这个点子最吸引我的地方是什么？', '已经掌握的技能、素材和时间有哪些？', '先给自己设一个有用的限制。', '如果换一种媒介或视角会怎样？', '什么是现在就能做出的小样？', '交给谁看，问什么能得到具体反馈？'],
   horseshoe: ['形成现状的经验。', '你此刻所在的处境。', '可以补充或核实的信息。', '推进时遇到的阻力。', '已知的环境影响和支持。', '由你选择的小步尝试。', '条件延续时值得观察的变化。'],
   celtic_cross: ['问题的主轴。', '与主轴交叉的阻力或张力。', '你明确想达成的目标。', '支撑或塑造现状的基础。', '刚过去且仍有影响的经验。', '下一阶段可观察的变化。', '你如何面对当前处境。', '现实环境中可核实的影响。', '你自己的期待和顾虑。', '现有条件延续时可能出现的方向。'],
   year_ahead: ['回看过去一年的主轴。', '值得带到今年的经验。', '你希望逐步靠近的方向。', '已有的支持与能力。', '可能限制进展的条件。', '想留意的互动与感受。', '工作、学习或资源分配的议题。', '日常作息与自我照料。', '带给你意义与满足的事。', '值得分配注意力的要点。', '今年想反复练习的能力。', '综合各牌后可定期回看的方向。'],
@@ -115,6 +135,11 @@ export const SPREAD_LAYOUTS: Readonly<Record<SpreadId, readonly (readonly [numbe
   career: [[0, 0], [2, 0], [0, 1], [2, 1]],
   situation_action: [[0, 0], [2, 0], [4, 0]],
   resources_action: [[0, 0], [2, 0], [4, 0]],
+  lens: [[0, 0], [2, 0], [4, 0]],
+  mirror: [[0, 0], [2, 0]],
+  boundary: [[1, 0], [0, 1], [2, 1], [1, 2]],
+  week_review: [[2, 0], [0, 1], [4, 1], [1, 2], [3, 2]],
+  creative: [[0, 0], [2, 0], [4, 0], [4, 1], [2, 1], [0, 1]],
   horseshoe: [[0, 2], [0, 1], [2, 0], [4, 0], [6, 0], [8, 1], [8, 2]],
   celtic_cross: [[3, 2], [5, 2], [4, 1], [4, 3], [1, 2], [7, 2], [10, 3], [10, 2], [10, 1], [10, 0]],
   year_ahead: Array.from({ length: 12 }, (_, i) => [(i % 4) * 2, Math.floor(i / 4)] as const),

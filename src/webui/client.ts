@@ -1,593 +1,645 @@
-import { recommendSpread } from '../spread-recommendation.ts';
-import { APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, type Appearance } from '../appearance.ts';
-import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
-import type { DrawnCard } from '../spreads.ts';
-import { SPREADS, SPREAD_IDS, SPREAD_LAYOUTS, type SpreadId, type SpreadPosition } from '../spread-catalog.ts';
 import './style.css';
-
-interface Table {
-  token: string;
-  size: number;
-  positions: SpreadPosition[];
-}
-
-interface History {
-  date: string;
-  month: string;
-  readings: { date: string; cards: DrawnCard[]; spread: string; question?: string; createdAt?: string; transcript?: string[] }[];
-}
-
-export interface TableContext {
-  root: HTMLElement;
-  signal: AbortSignal;
-  invoke<T = unknown>(method: string, args?: unknown[]): Promise<T>;
-  cardImage(id: string, face: Appearance['cardFace']): Promise<string>;
-  every(callback: () => void, ms: number): () => void;
-  watchAppearance(callback: (appearance: Appearance) => void): void;
-}
+import type { WebUiClientBundle, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
+import { DEFAULT_APPEARANCE } from '../appearance.ts';
+import type { Appearance } from '../appearance.ts';
+import type { DrawnCard } from '../spreads.ts';
+import { SPREADS, type SpreadId } from '../spread-catalog.ts';
+import { recommendSpread } from '../spread-recommendation.ts';
+import { PREFERENCES, type Arrangement, type Deal, type DeskInfo, type Reading } from '../table.ts';
+import { button, el, icon, label, makeSound, Modal, toggle, type TableContext, type View } from './ui.ts';
+import { makeBack, paintSky, palette } from './art.ts';
+import { Hand, type Source } from './hand.ts';
+import { archive } from './archive.ts';
+import { cardDetail, customize, library, spreads } from './panels.ts';
+import { readingPanel, reveal, slots } from './results.ts';
+import { souvenir } from './share.ts';
+import { academy } from './academy.ts';
 
 interface TableOptions {
+  study?: boolean;
   spread?: SpreadId;
   question?: string;
   close?: () => void;
 }
+type Phase = 'setup' | 'draw' | 'done';
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text) node.textContent = text;
-  return node;
-}
-
-function makeButton(label: string, primary = false): HTMLButtonElement {
-  const node = element('button', primary ? 'tarot-button tarot-primary' : 'tarot-button', label);
-  node.type = 'button';
-  return node;
-}
-
-function cardLabel(card: DrawnCard): string {
-  return `${card.nameZh} · ${card.orientation === 'reversed' ? '逆位' : '正位'}`;
-}
-
-export function mountTable(ctx: TableContext, options: TableOptions = {}): void {
+export function mountTable(ctx: TableContext, options: TableOptions = {}) {
   const { signal } = ctx;
-  const root = element('div', 'daily-tarot');
-  let appearance = DEFAULT_APPEARANCE;
-  const table = element('section', 'tarot-section');
-  const archive = element('section', 'tarot-section');
-  const header = element('header', 'tarot-header');
-  header.append(element('h2', null, '塔罗箱庭'));
-  if (options.close) {
-    const close = makeButton('关闭');
-    close.classList.add('tarot-close');
-    close.addEventListener('click', options.close, { signal });
-    header.append(close);
-  }
-  const customization = element('details', 'tarot-appearance');
-  customization.append(element('summary', null, '外观'));
-  const fields = element('div', 'tarot-appearance-fields');
-  const feedback = element('small', 'tarot-appearance-status');
-  feedback.setAttribute('role', 'status');
-  const labels = { theme: '背景', cardBack: '牌背', cardFace: '牌面' } as const;
-  const selectors = new Map<keyof Appearance, HTMLSelectElement>();
-  for (const key of Object.keys(labels) as Array<keyof Appearance>) {
-    const field = element('label', null, labels[key]);
-    const select = element('select');
-    select.disabled = true;
-    for (const [value, label] of Object.entries(APPEARANCE_OPTIONS[key])) {
-      const option = element('option', null, label);
-      option.value = value;
-      select.append(option);
-    }
-    selectors.set(key, select);
-    select.addEventListener('change', async () => {
-      for (const input of selectors.values()) input.disabled = true;
-      feedback.textContent = '';
-      try {
-        const updated = await ctx.invoke<Appearance>('appearance', [key, select.value]);
-        if (!signal.aborted) applyAppearance(updated);
-      } catch {
-        if (!signal.aborted) {
-          select.value = appearance[key];
-          feedback.textContent = '外观未能保存，请重试。';
-        }
-      } finally {
-        if (!signal.aborted) for (const input of selectors.values()) input.disabled = false;
-      }
-    }, { signal });
-    field.append(select);
-    fields.append(field);
-  }
-  customization.append(fields, feedback);
-  table.append(header, customization);
-  const choices = element('div', 'tarot-choices');
-  choices.setAttribute('role', 'group');
-  choices.setAttribute('aria-label', '选择牌阵');
-  let spread = options.spread ?? 'daily';
-  let manualSelection = Boolean(options.spread && options.spread !== 'daily');
-  const spreadButtons = SPREAD_IDS.map((id) => {
-    const spec = SPREADS[id];
-    const choice = makeButton(spec.nameZh);
-    choice.dataset.spread = id;
-    choice.setAttribute('aria-pressed', String(id === spread));
-    choice.append(element('small', null, `${spec.positions.length} 张 · ${spec.use}`));
-    choices.append(choice);
-    return choice;
-  });
-  const questionField = element('div', 'tarot-question-field');
-  const questionLabel = element('label', null, '想聊的问题（选填）');
-  const question = element('textarea');
-  question.rows = 2;
-  question.maxLength = 1000;
-  question.value = options.question ?? '';
-  question.placeholder = '例如：最近在两个项目之间犹豫，我想理清自己在意什么。';
-  questionLabel.append(question);
-  const suggestion = element('p', 'tarot-spread-suggestion');
-  suggestion.setAttribute('role', 'status');
-  suggestion.hidden = true;
-  questionField.append(questionLabel, element('small', null, '可写下背景或此刻的想法。洗牌时使用，随该次新记录保存在本地。'));
-  const shuffle = makeButton('洗牌', true);
-  shuffle.classList.add('tarot-shuffle');
-  const quickShuffle = makeButton('按当前牌阵洗牌', true);
-  quickShuffle.classList.add('tarot-shuffle');
-  quickShuffle.hidden = true;
-  quickShuffle.addEventListener('click', () => shuffle.click(), { signal });
-  const suggestionRow = element('div', 'tarot-suggestion-row');
-  suggestionRow.append(suggestion, quickShuffle);
-  questionField.append(suggestionRow);
-  const retry = makeButton('重试发送解牌请求');
-  retry.hidden = true;
-  const controls = element('div', 'tarot-controls');
-  controls.append(shuffle, retry);
-  const status = element('p', 'tarot-status', '选择牌阵后洗牌。');
-  status.setAttribute('role', 'status');
-  const board = element('div', 'daily-tarot-board');
-  const results = element('div', 'tarot-results');
-  const stage = element('div', 'tarot-stage');
-  stage.append(board, results);
-  const reading = element('section', 'tarot-reading');
-  reading.hidden = true;
-  const readingStatus = element('p', 'tarot-status');
-  readingStatus.setAttribute('role', 'status');
-  const transcript = element('div', 'tarot-transcript');
-  transcript.setAttribute('role', 'log');
-  transcript.setAttribute('aria-label', '桌宠的解牌文字');
-  reading.append(element('h3', null, '桌宠解牌'), readingStatus, transcript);
-  const notice = element('footer', 'tarot-reading-notice', '塔罗仅供自我观察，不构成指导意见，请勿用于重大决策。');
-  table.append(questionField, choices, controls, status, stage, reading, notice);
-  root.append(table);
+  let phase: Phase = 'setup',
+    spread = options.spread ?? 'daily',
+    question = options.question ?? '';
+  let manual = !!options.spread && options.spread !== 'daily';
+  let practice = false,
+    pair = false,
+    viewingToday = false,
+    busy = true,
+    ready = false,
+    generation = 0;
+  let deal: Deal | undefined,
+    cards: DrawnCard[] = [],
+    stopReading: (() => void) | undefined;
+  let back: HTMLCanvasElement;
+  const root = el('div', 'daily-tarot');
+  const sky = el('canvas', 'dt-sky');
+  sky.setAttribute('aria-hidden', 'true');
+  const main = el('section', 'dt-main-view');
+  root.append(sky, main);
   ctx.root.append(root);
-
-  const month = element('input', 'tarot-month');
-  month.type = 'month';
-  month.setAttribute('aria-label', '选择月份');
-  const calendar = element('div', 'daily-tarot-calendar');
-  const records = element('div', 'daily-tarot-records');
-  const historyStatus = element('p', 'tarot-status');
-  historyStatus.setAttribute('role', 'status');
-  const monthStats = element('p', 'tarot-history-stats');
-  const navigator = element('div', 'tarot-history-nav');
-  const previous = makeButton('上月');
-  const nextMonth = makeButton('下月');
-  const today = makeButton('今天');
-  const refresh = makeButton('刷新');
-  navigator.append(previous, month, nextMonth, today, refresh);
-  const calendarPanel = element('div', 'tarot-history-calendar-panel');
-  calendarPanel.append(navigator, monthStats, calendar);
-  const historyGrid = element('div', 'tarot-history-grid');
-  historyGrid.append(calendarPanel, records);
-  archive.append(element('h2', null, '抽牌日历与历史'), historyStatus, historyGrid);
-  if (!options.close) root.append(archive);
-
-  let current: Table | undefined;
-  let revealed = 0;
-  let busy = false;
-  let finished = false;
-  let historyRequest = 0;
-  let selectedDate: string | undefined;
-  let history: History | undefined;
-  let stopReading: (() => void) | undefined;
-
-  function applyAppearance(next: Appearance): void {
-    const changed = appearance.cardFace !== next.cardFace;
-    appearance = next;
-    root.dataset.theme = next.theme;
-    root.dataset.cardBack = next.cardBack;
-    for (const [key, input] of selectors) input.value = next[key];
-    if (changed) {
-      for (const image of root.querySelectorAll<HTMLImageElement>('img[data-card-id]')) {
-        if (!image.closest('details:not([open])')) void loadFace(image);
-      }
-    }
-  }
-
-  async function loadFace(image: HTMLImageElement): Promise<void> {
-    const face = appearance.cardFace;
-    try {
-      const source = await ctx.cardImage(image.dataset.cardId!, face);
-      if (!signal.aborted && image.isConnected && appearance.cardFace === face) image.src = source;
-    } catch {
-      if (!signal.aborted && appearance.cardFace === face && !image.getAttribute('src')) {
-        image.alt = '牌图暂不可用';
-      }
-    }
-  }
-
-  applyAppearance(DEFAULT_APPEARANCE);
-  ctx.watchAppearance((updated) => {
-    applyAppearance(updated);
-    for (const input of selectors.values()) input.disabled = false;
-  });
-
-  function updateRecommendation(): void {
-    const recommended = recommendSpread(question.value);
-    if (!manualSelection && !current) spread = recommended?.spread ?? options.spread ?? 'daily';
-    suggestion.hidden = !question.value.trim();
-    quickShuffle.hidden = !recommended;
-    suggestion.textContent = recommended
-      ? `推荐「${SPREADS[recommended.spread].nameZh}」。${recommended.reason}${spread !== recommended.spread ? ` 当前选择：${SPREADS[spread].nameZh}。` : ''}`
-      : '还看不出更适合哪种牌阵。可以补一句你想比较、回顾或理清什么，也可以直接选。';
-    for (const button of spreadButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.spread === spread));
-      button.dataset.recommended = String(button.dataset.spread === recommended?.spread);
-    }
-  }
-
-  question.addEventListener('input', updateRecommendation, { signal });
-  updateRecommendation();
-
-  function showSlots(id: SpreadId): void {
-    const layout = SPREAD_LAYOUTS[id];
-    results.style.setProperty('--layout-columns', String(Math.max(...layout.map(([x]) => x)) + 2));
-    results.dataset.spread = id;
-    stage.dataset.large = String(layout.length >= 7);
-    results.replaceChildren(...SPREADS[id].positions.map((position) => {
-      const [x, y] = layout[position.index];
-      const slot = element('div', 'tarot-slot');
-      slot.style.gridColumn = `${x + 1} / span 2`;
-      slot.style.gridRow = String(y + 1);
-      const outline = element('div', 'tarot-slot-outline', String(position.index + 1));
-      outline.setAttribute('aria-hidden', 'true');
-      slot.append(outline, element('small', 'tarot-slot-label', position.labelZh));
-      return slot;
-    }));
-  }
-
-  function moveIntoSlot(scene: HTMLElement, source: DOMRect): Promise<void> {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof scene.animate !== 'function') return Promise.resolve();
-    const target = scene.getBoundingClientRect();
-    if (!target.width || !target.height) return Promise.resolve();
-    const animation = scene.animate([
-      { transform: `translate(${source.left - target.left}px, ${source.top - target.top}px) scale(${source.width / target.width}, ${source.height / target.height})` },
-      { transform: 'none' },
-    ], { duration: 460, easing: 'cubic-bezier(.22,.72,.24,1)' });
-    return animation.finished.then(() => undefined, () => undefined);
-  }
-
-  function resetReading(): void {
-    stopReading?.();
-    stopReading = undefined;
-    transcript.replaceChildren();
-    reading.hidden = true;
-    delete stage.dataset.complete;
-    board.hidden = false;
-  }
-
-  function watchReading(token: string): void {
-    stopReading?.();
-    readingStatus.textContent = '等待桌宠解牌…';
-    let pending = false;
-    let count = 0;
-    const refresh = async () => {
-      if (pending) return;
-      pending = true;
+  const modal = new Modal(root, main, signal);
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
+  const v: View = {
+    ctx,
+    root,
+    modal,
+    desk: { date: '', size: 78, preferences: PREFERENCES, week: [] },
+    look: DEFAULT_APPEARANCE,
+    palette: palette(DEFAULT_APPEARANCE.theme, 'auto'),
+    reduced: () =>
+      v.desk.preferences.motion === 'calm' || (v.desk.preferences.motion === 'system' && media.matches),
+    async refresh() {
+      const desk = await ctx.invoke<DeskInfo>('desk');
+      if (signal.aborted) return;
+      v.desk = desk;
+      if (desk.preview) practice = true;
+      apply();
+      render();
+    },
+    apply,
+    async image(img) {
+      const id = img.dataset.cardId,
+        edition = v.look.cardFace;
+      if (!id || img.dataset.edition === edition) return;
       try {
-        const result = await ctx.invoke<{ state: string; lines: string[] }>('transcript', [token]);
-        if (signal.aborted || current?.token !== token || reading.hidden) return;
-        for (const line of result.lines.slice(count)) transcript.append(element('p', null, line));
-        count = result.lines.length;
-        if (result.state === 'finished') {
-          readingStatus.textContent = count ? '' : '这轮没有收到桌宠的解牌文字。';
-          stopReading?.();
-          if (!options.close) void loadHistory();
-        } else if (count) readingStatus.textContent = '桌宠正在解牌…';
+        const src = await ctx.cardImage(id, edition);
+        if (!signal.aborted && v.look.cardFace === edition && img.dataset.cardId === id) {
+          img.src = src;
+          img.dataset.edition = edition;
+        }
       } catch {
-        if (!signal.aborted && current?.token === token) readingStatus.textContent = '暂时无法同步解牌，正在重试…';
-      } finally {
-        pending = false;
+        if (!img.getAttribute('src')) img.alt = '牌图暂不可用';
       }
-    };
-    stopReading = ctx.every(() => { void refresh(); }, 600);
-    void refresh();
+    },
+    share: (entry) => souvenir(v, entry),
+    detail: (id) => cardDetail(v, id),
+    learn: (id, second) => academy(v, id, second),
+    practiceSpread(id) {
+      if (phase !== 'setup' || busy || !ready) return false;
+      manual = true;
+      spread = id;
+      practice = true;
+      pair = false;
+      modal.close();
+      render();
+      return true;
+    },
+  };
+
+  const head = el('header', 'dt-head');
+  const brand = el('div', 'dt-brand');
+  const logo = el('i');
+  logo.append(icon('mark'));
+  brand.append(logo, el('strong', null, '塔罗箱庭'), el('small', null, 'DAILY TAROT'));
+  const nav = el('nav', 'dt-tools');
+  nav.setAttribute('aria-label', '牌桌工具');
+  const changeSpread = button('切换牌阵', 'dt-nav dt-spread-nav', 'fan', chooseSpread);
+  changeSpread.setAttribute('aria-haspopup', 'dialog');
+  const lessons = button('学塔罗', 'dt-nav dt-learn-nav', 'learn', () => v.learn());
+  lessons.title = '进入学塔罗 · 4 章 16 课、练牌、复习和札记';
+  const historyButton = button('历史', 'dt-nav', 'calendar', () => archive(v));
+  nav.append(
+    changeSpread,
+    lessons,
+    button('图鉴', 'dt-nav', 'book', () => library(v)),
+    historyButton,
+    button('外观', 'dt-nav', 'palette', () => customize(v)),
+    button('设置', 'dt-nav', 'settings', () => customize(v, true)),
+  );
+  const home = button('返回牌桌', 'dt-home', 'back', returnHome);
+  home.title = '返回牌桌 · Esc';
+  home.setAttribute('aria-keyshortcuts', 'Escape');
+  head.append(brand, home, nav);
+  if (options.close) head.append(button('关闭箱庭', 'dt-icon dt-close', 'close', options.close));
+
+  const table = el('div', 'dt-table');
+  const intro = el('div', 'dt-intro');
+  const eyebrow = el('div', 'dt-eyebrow'),
+    date = el('span');
+  eyebrow.append(el('i'), date, el('i'));
+  const title = button('每日一抽', 'dt-title', 'chevron', chooseSpread);
+  title.setAttribute('aria-haspopup', 'dialog');
+  const ask = button('写下问题', 'dt-ask', 'write', questionEditor);
+  const modes = el('div', 'dt-modes');
+  const play = toggle('自由练习', false, (on) => {
+    practice = on;
+    render();
+  });
+  const coo = toggle('和 Coo 一起看', false, (on) => {
+    pair = on;
+    render();
+  });
+  modes.append(coo, play);
+  const shortcuts = el('div', 'dt-shortcuts');
+  shortcuts.append(ask);
+  intro.append(eyebrow, title, shortcuts);
+  const drawHead = el('div', 'dt-draw-head');
+  const resetButton = button('重新洗牌', 'dt-quiet', 'back', () => reset());
+  const progress = el('strong');
+  const remaining = el('span');
+  drawHead.append(resetButton, progress, remaining);
+  const results = el('div', 'dt-results');
+  const finish = el('div', 'dt-finish');
+  const felt = el('div', 'dt-felt');
+  const surface = el('canvas', 'dt-hand');
+  const marks = el('div', 'dt-cut-marks');
+  const leftCount = el('span'),
+    rightCount = el('span');
+  marks.append(leftCount, rightCount);
+  felt.append(surface, marks);
+  const dock = el('div', 'dt-dock');
+  const hint = el('div', 'dt-hint');
+  hint.setAttribute('role', 'status');
+  const actions = el('div', 'dt-controls');
+  const shuffle = button('一键洗牌', 'dt-quiet', 'shuffle', () => void fan(true));
+  const primary = button('展开选牌', 'dt-main', 'fan', () => void fan(false));
+  const cut = button('切牌', 'dt-quiet', 'cut', () => hand.cutStart());
+  const gather = button('收拢', 'dt-quiet', 'fan', () => {
+    hand.gather();
+    sound('drop');
+  });
+  const cancelCut = button('取消', 'dt-quiet', undefined, () => hand.gather());
+  const finishCut = button('完成切牌', 'dt-main', 'check', () => hand.cutFinish());
+  const cutSlider = el('input', 'dt-range');
+  cutSlider.type = 'range';
+  cutSlider.min = '1';
+  cutSlider.setAttribute('aria-label', '切牌位置');
+  cutSlider.oninput = () => hand.setCut(Number(cutSlider.value));
+  const counter = el('div', 'dt-counter');
+  counter.setAttribute('aria-live', 'polite');
+  const lock = button('查看今日牌', 'dt-main', 'moon', () => showToday());
+  const tryAgain = button('重新连接', 'dt-main', 'back', () => void reset());
+  actions.append(shuffle, gather, primary, cut, cancelCut, cutSlider, finishCut, lock, tryAgain);
+  dock.append(hint, actions, counter, modes);
+  table.append(intro, drawHead, results, finish, felt, dock);
+  const foot = el('footer', 'dt-foot');
+  const meta = el('span');
+  foot.append(meta, el('span', null, '仅供自我观察，请勿据此做重大决定。'));
+  const error = el('p', 'dt-error');
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  main.append(head, table, foot, error);
+  const sound = makeSound(signal, () => v.desk.preferences.sounds);
+  const hand = new Hand(surface, signal, {
+    change: render,
+    highlight,
+    choose: (id, source) => void pick(id, source),
+    sound,
+    reduced: v.reduced,
+  });
+  let lastSkin = '';
+  const background = new ResizeObserver(() => paintSky(sky, v.palette, v.look.theme));
+  background.observe(root);
+  media.addEventListener('change', apply, { signal });
+  signal.addEventListener(
+    'abort',
+    () => {
+      stopReading?.();
+      background.disconnect();
+    },
+    { once: true },
+  );
+
+  function apply() {
+    const { theme, cardBack, cardFace } = v.look,
+      { accent } = v.desk.preferences;
+    const skin = [theme, cardBack, accent, cardFace].join('.');
+    root.dataset.reduced = String(v.reduced());
+    root.dataset.theme = theme;
+    if (skin === lastSkin) return;
+    lastSkin = skin;
+    const colors = (v.palette = palette(theme, accent));
+    for (const [key, value] of Object.entries(colors))
+      if (typeof value === 'string') root.style.setProperty('--dt-' + key, value);
+    root.dataset.light = String(colors.light);
+    paintSky(sky, colors, theme);
+    back = makeBack(colors, cardBack);
+    hand.skin(back);
+    for (const image of root.querySelectorAll<HTMLImageElement>('img[data-card-id]')) {
+      if (!image.closest('details:not([open])') && (image.src || !image.closest('.dt-library')))
+        void v.image(image);
+    }
   }
 
-  function showRecords(): void {
-    if (!history) return;
-    for (const day of calendar.querySelectorAll<HTMLButtonElement>('[data-date]')) {
-      day.setAttribute('aria-pressed', String(day.dataset.date === selectedDate));
-    }
-    const entries = history.readings.filter((entry) => !selectedDate || selectedDate === entry.date);
-    const heading = element('div', 'tarot-history-heading');
-    heading.append(element('h3', null, selectedDate ?? '本月记录'), element('span', null, `${entries.length} 条`));
-    records.replaceChildren(heading);
-    if (selectedDate) {
-      const clear = makeButton('查看整月');
-      clear.dataset.clearDate = '';
-      heading.append(clear);
-    }
-    if (!entries.length) records.append(element('p', 'tarot-history-empty', selectedDate ? '这一天没有抽牌记录。' : '这个月还没有抽牌记录。'));
-    entries.forEach((entry, index) => {
-      const item = element('details', 'tarot-history-entry');
-      const summary = element('summary');
-      const name = SPREADS[entry.spread as SpreadId]?.nameZh ?? entry.spread;
-      summary.append(element('strong', null, name));
-      const time = entry.createdAt?.slice(11, 16);
-      summary.append(element('small', null, [entry.date, time, `${entry.cards.length} 张`, entry.transcript?.length ? '含解牌原文' : ''].filter(Boolean).join(' · ')));
-      item.append(summary);
-      const content = element('div', 'tarot-history-entry-body');
-      if (entry.question) content.append(element('p', 'tarot-question', entry.question));
-      const cards = element('div', 'tarot-history-cards');
-      for (const card of entry.cards) {
-        const figure = element('figure');
-        const img = element('img');
-        img.dataset.cardId = card.cardId;
-        img.dataset.orientation = card.orientation;
-        img.alt = card.nameZh;
-        const caption = element('figcaption');
-        caption.append(element('small', null, card.position.labelZh), element('strong', null, cardLabel(card)));
-        figure.append(img, caption);
-        cards.append(figure);
+  function chooseSpread() {
+    if (busy || !ready) return;
+    spreads(v, spread, (id) => {
+      if (id === spread) {
+        manual = true;
+        return;
       }
-      content.append(cards);
-      if (entry.transcript?.length) {
-        const original = element('div', 'tarot-history-transcript');
-        original.append(element('h4', null, '当时的解牌'));
-        for (const line of entry.transcript) original.append(element('p', null, line));
-        content.append(original);
-      } else {
-        content.append(element('p', 'tarot-history-missing', '这条记录没有保存当时的解牌原文。'));
-      }
-      item.append(content);
-      records.append(item);
-      const loadImages = () => {
-        for (const img of cards.querySelectorAll('img')) void loadFace(img);
+      const switchTo = () => {
+        manual = true;
+        spread = id;
+        if (phase === 'setup') {
+          if (hand.mode === 'cut') hand.gather();
+          render();
+        } else void reset();
       };
-      if (index === 0) {
-        item.open = true;
-        loadImages();
-      } else item.addEventListener('toggle', () => { if (item.open) loadImages(); });
+      if (phase === 'draw' && cards.length) {
+        const body = el('div', 'dt-scroll');
+        const actions = el('div', 'dt-actions');
+        actions.append(
+          button('继续抽牌', 'dt-quiet', 'back', () => modal.close()),
+          button('确认切换', 'dt-main', 'fan', () => {
+            modal.close();
+            switchTo();
+          }),
+        );
+        body.append(
+          el('p', null, '已经翻开 ' + cards.length + ' 张。现在切换会结束这一局，未完成的牌阵不会存入历史。'),
+          actions,
+        );
+        modal.show('换成「' + SPREADS[id].nameZh + '」？', body);
+        return;
+      }
+      switchTo();
     });
   }
-
-  async function loadHistory(targetMonth = month.value): Promise<void> {
-    const request = ++historyRequest;
-    historyStatus.textContent = '正在载入历史…';
-    try {
-      const result = await ctx.invoke<History>('history', targetMonth ? [targetMonth] : []);
-      if (signal.aborted || request !== historyRequest) return;
-      history = result;
-      month.value = result.month;
-      if (selectedDate && !selectedDate.startsWith(result.month + '-')) selectedDate = undefined;
-      calendar.replaceChildren(...['日', '一', '二', '三', '四', '五', '六'].map((day) => element('span', 'tarot-calendar-weekday', day)));
-      const start = new Date(`${result.month}-01T00:00:00Z`);
-      const end = new Date(start);
-      end.setUTCMonth(end.getUTCMonth() + 1, 0);
-      for (let i = 0; i < start.getUTCDay(); i++) calendar.append(element('span'));
-      const counts = new Map<string, number>();
-      const daily = new Map<string, DrawnCard>();
-      for (const entry of result.readings) {
-        counts.set(entry.date, (counts.get(entry.date) ?? 0) + 1);
-        if (entry.spread === 'daily') daily.set(entry.date, entry.cards[0]);
-      }
-      monthStats.textContent = `${counts.size} 天有记录 · ${result.readings.length} 次抽牌`;
-      for (let i = 1; i <= end.getUTCDate(); i++) {
-        const date = `${result.month}-${String(i).padStart(2, '0')}`;
-        const card = daily.get(date);
-        const count = counts.get(date) ?? 0;
-        const day = makeButton(String(i));
-        day.dataset.date = date;
-        day.dataset.hasDraw = String(count > 0);
-        day.setAttribute('aria-label', [date, count ? `${count} 条记录` : '无记录', card ? cardLabel(card) : ''].filter(Boolean).join('，'));
-        if (date === result.date) day.setAttribute('aria-current', 'date');
-        if (count) day.append(element('span', 'tarot-calendar-count', `${count} 次`));
-        if (card) day.append(element('span', 'tarot-calendar-card', card.nameZh));
-        calendar.append(day);
-      }
-      historyStatus.textContent = '';
-      showRecords();
-    } catch {
-      if (!signal.aborted && request === historyRequest) {
-        month.value = history?.month ?? '';
-        historyStatus.textContent = '读取历史失败，可以点击「刷新」重试。';
-      }
+  async function returnHome() {
+    if (phase !== 'done' || busy || modal.open) return;
+    if (viewingToday) {
+      // A read-only visit to today's card should not discard the waiting deal or question.
+      clearReading();
+      render();
+      const day = v.desk.date;
+      void v
+        .refresh()
+        .then(() => {
+          if (!signal.aborted && phase === 'setup' && !busy && day !== v.desk.date) void reset();
+        })
+        .catch(() => {});
+    } else await reset();
+    if (!signal.aborted && !modal.open) {
+      (isLocked() ? felt.querySelector<HTMLButtonElement>('.dt-locked') : title)?.focus({
+        preventScroll: true,
+      });
     }
   }
+  // Leave inner dialogs to Modal. In the standalone window, a second Escape can close the table.
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        modal.open ||
+        phase !== 'done' ||
+        !root.isConnected
+      )
+        return;
+      if (event.target !== document.body && event.target instanceof Node && !root.contains(event.target))
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) void returnHome();
+    },
+    { signal },
+  );
 
-  function shiftMonth(offset: number): void {
-    if (!history) return;
-    const target = new Date(history.month + '-01T00:00:00Z');
-    target.setUTCMonth(target.getUTCMonth() + offset);
-    selectedDate = undefined;
-    void loadHistory(target.toISOString().slice(0, 7));
-  }
-
-  function setBusy(value: boolean): void {
-    busy = value;
-    shuffle.disabled = quickShuffle.disabled = retry.disabled = question.disabled = value;
-    for (const choice of spreadButtons) choice.disabled = value;
-    for (const button of board.querySelectorAll('button')) {
-      button.disabled = value || finished || button.dataset.revealed === 'true';
-    }
-  }
-
-  async function publish(): Promise<void> {
-    if (!current) return;
-    try {
-      await ctx.invoke('publish', [current.token]);
-      if (signal.aborted) return;
-      retry.hidden = true;
-      status.textContent = '翻牌完成';
-      watchReading(current.token);
-    } catch {
-      if (signal.aborted) return;
-      retry.hidden = false;
-      status.textContent = '牌阵已保存，发送解牌请求失败。';
-      readingStatus.textContent = '可以重试发送解牌请求。';
-    }
-  }
-
-  shuffle.addEventListener('click', async () => {
-    setBusy(true);
-    try {
-      const next = await ctx.invoke<Table>('shuffle', [spread, question.value.trim()]);
-      if (signal.aborted) return;
-      resetReading();
-      current = next;
-      revealed = 0;
-      finished = false;
-      retry.hidden = true;
-      board.replaceChildren();
-      showSlots(spread);
-      // Leave a wider exposed edge on every card when the fan shares the table with a large spread.
-      const rowSize = next.positions.length >= 7 ? 16 : 26;
-      for (let start = 0; start < next.size; start += rowSize) {
-        const count = Math.min(rowSize, next.size - start);
-        const fan = element('div', 'tarot-fan');
-        for (let offset = 0; offset < count; offset++) {
-          const index = start + offset;
-          const button = element('button', 'daily-tarot-card', '✦');
-          button.type = 'button';
-          button.dataset.index = String(index);
-          const fraction = count === 1 ? 0 : offset / (count - 1) * 2 - 1;
-          button.style.setProperty('--offset', String(fraction));
-          button.style.setProperty('--arc', String(fraction ** 2));
-          button.setAttribute('aria-label', `翻开第 ${index + 1} 张牌背`);
-          fan.append(button);
-        }
-        board.append(fan);
+  function questionEditor() {
+    const body = el('div', 'dt-scroll dt-editor');
+    const field = el('textarea');
+    field.value = question;
+    field.maxLength = 1000;
+    field.rows = 4;
+    field.placeholder = '例如，我在两个项目之间犹豫，想理清自己的选择。';
+    field.setAttribute('aria-label', '想聊的问题');
+    const note = el('p'),
+      use = button('使用推荐牌阵', 'dt-quiet');
+    const done = button('确认', 'dt-main', 'check', () => {
+      question = field.value.trim();
+      if (!manual) spread = recommendSpread(question)?.spread ?? options.spread ?? 'daily';
+      modal.close();
+      render();
+    });
+    use.onclick = () => {
+      const recommended = recommendSpread(field.value);
+      if (recommended) {
+        spread = recommended.spread;
+        manual = true;
+        done.click();
       }
-      status.textContent = `请选择 ${next.positions.length} 张牌 · ${next.positions[0].labelZh}`;
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      controls.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
-    } catch {
-      if (!signal.aborted) status.textContent = '洗牌失败，请重试。';
-    } finally {
-      if (!signal.aborted) setBusy(false);
+    };
+    function suggest() {
+      const r = recommendSpread(field.value);
+      use.hidden = !r;
+      note.textContent = r
+        ? '推荐「' + SPREADS[r.spread].nameZh + '」。' + r.reason
+        : '可留空。正式抽牌时，问题会随牌阵存入本机档案并用于解牌。';
     }
-  }, { signal });
+    field.oninput = suggest;
+    suggest();
+    const buttons = el('div', 'dt-actions');
+    buttons.append(use, done);
+    body.append(field, note, buttons);
+    modal.show('写下你的问题', body);
+    field.focus();
+  }
 
-  choices.addEventListener('click', (event) => {
-    const selected = (event.target as Element).closest<HTMLButtonElement>('[data-spread]');
-    if (!selected || busy) return;
-    manualSelection = true;
-    if (selected.dataset.spread === spread) return;
-    spread = selected.dataset.spread as SpreadId;
-    for (const choice of spreadButtons) choice.setAttribute('aria-pressed', String(choice === selected));
-    resetReading();
-    current = undefined;
-    retry.hidden = true;
-    board.replaceChildren();
+  function isLocked() {
+    return !practice && spread === 'daily' && Boolean(v.desk.today);
+  }
+  function render() {
+    const idle = phase === 'setup',
+      drawing = phase === 'draw',
+      locked = idle && isLocked();
+    const mixing = hand.mode === 'mix',
+      cutting = hand.mode === 'cut';
+    const spec = SPREADS[spread];
+    root.dataset.phase = phase;
+    root.dataset.mode = hand.mode;
+    brand.hidden = phase === 'done';
+    home.hidden = phase !== 'done';
+    intro.hidden = !idle;
+    drawHead.hidden = !drawing;
+    results.hidden = idle;
+    finish.hidden = phase !== 'done';
+    felt.hidden = phase === 'done';
+    dock.hidden = phase === 'done';
+    surface.hidden = locked;
+    hand.disabled = busy || locked || phase === 'done';
+    surface.tabIndex = hand.disabled ? -1 : 0;
+    date.textContent = v.desk.preview
+      ? '体验版  ·  自由练习  ·  不存档'
+      : practice
+        ? '自由练习  ·  不存档'
+        : v.desk.date.replaceAll('-', '  /  ') + '     ·     ' + spec.positions.length + ' 张';
+    if (title.getAttribute('aria-label') !== spec.nameZh) label(title, spec.nameZh, 'chevron');
+    title.title = '切换牌阵 · ' + spec.use;
+    if (ask.getAttribute('aria-label') !== (question || '写下问题（可选）'))
+      label(ask, question || '写下问题（可选）', 'write');
+    shortcuts.hidden = ask.hidden = practice || locked;
+    if (locked) {
+      const c = v.desk.today!.cards[0];
+      let card = felt.querySelector<HTMLButtonElement>('.dt-locked');
+      if (!card) {
+        card = button('查看今日牌', 'dt-locked', undefined, showToday);
+        card.replaceChildren();
+        felt.append(card);
+      }
+      if (card.dataset.card !== c.cardId) {
+        const img = el('img', 'dt-face');
+        img.alt = c.nameZh;
+        img.dataset.cardId = c.cardId;
+        img.dataset.orientation = c.orientation;
+        card.dataset.card = c.cardId;
+        card.setAttribute('aria-label', '查看今日牌 · ' + c.nameZh);
+        card.replaceChildren(img, icon('book'));
+        void v.image(img);
+      }
+    } else felt.querySelector('.dt-locked')?.remove();
+    modes.hidden = !idle || cutting || !ready || !!v.desk.preview;
+    historyButton.hidden = !!v.desk.preview;
+    play.setAttribute('aria-checked', String(practice));
+    coo.hidden = spread !== 'daily' || practice || locked;
+    coo.setAttribute('aria-checked', String(pair));
+    marks.hidden = !cutting;
+    if (cutting) {
+      cutSlider.max = String(hand.order.length - 1);
+      cutSlider.value = String(hand.cutAt);
+      leftCount.textContent = hand.cutAt + ' 张';
+      rightCount.textContent = hand.order.length - hand.cutAt + ' 张';
+    }
+    actions.hidden = drawing;
+    primary.hidden = cut.hidden = !ready || cutting || locked;
+    shuffle.hidden = primary.hidden || mixing;
+    gather.hidden = primary.hidden || !mixing;
+    lock.hidden = !locked || !ready;
+    cancelCut.hidden = cutSlider.hidden = finishCut.hidden = !cutting;
+    tryAgain.hidden = ready || busy;
+    counter.hidden = !drawing;
+    if (drawing) {
+      progress.textContent =
+        cards.length +
+        1 +
+        ' / ' +
+        spec.positions.length +
+        '   ·   ' +
+        (spec.positions[cards.length]?.labelZh ?? '成阵');
+      remaining.textContent = '余 ' + hand.available.length + ' 张';
+      highlight();
+    }
+    const message = !ready
+      ? busy
+        ? '正在准备牌桌…'
+        : '牌桌连接失败，请重试'
+      : locked
+        ? '今天已翻开「' + v.desk.today!.cards[0].nameZh + '」，自由练习不会改变它'
+        : drawing
+          ? '轻点一张牌，或按住向上抽出'
+          : cutting
+            ? '拖动滑杆或左右划过牌堆，决定从哪里切开'
+            : hand.mode === 'weave'
+              ? '正在交错洗牌…'
+              : mixing
+                ? '继续揉洗，或收拢牌堆  ·  已洗 ' + hand.mixes + ' 次'
+                : hand.mixes
+                  ? '已洗 ' + hand.mixes + ' 次  ·  继续拖动，或展开选牌'
+                  : '按住牌堆拖动，亲手洗牌';
+    if (hint.textContent !== message) {
+      hint.replaceChildren();
+      if (idle && ready && !locked && !cutting && hand.mode !== 'weave') hint.append(icon('touch'));
+      hint.append(document.createTextNode(message));
+    }
+    surface.setAttribute(
+      'aria-label',
+      message + (drawing ? '。左右方向键选牌，Home 和 End 跳到两端，回车翻牌。' : '。可用方向键或回车。'),
+    );
+    for (const b of [
+      ask,
+      changeSpread,
+      title,
+      play,
+      coo,
+      shuffle,
+      primary,
+      cut,
+      gather,
+      cancelCut,
+      cutSlider,
+      finishCut,
+      resetButton,
+      home,
+      lock,
+    ])
+      b.disabled = busy;
+    if (!ready) changeSpread.disabled = title.disabled = true;
+    meta.textContent = (v.desk.size === 78 ? '韦特全牌' : '大阿卡纳') + '  ·  ' + v.desk.size + ' 张';
+  }
+
+  function highlight() {
+    const available = hand.available;
+    const index = available.indexOf(hand.selected);
+    counter.textContent =
+      index < 0 ? '沿牌边移动，选中的牌会抬起' : '第 ' + (index + 1) + ' / ' + available.length + ' 张';
+  }
+
+  function report(e: unknown) {
+    error.hidden = false;
+    error.textContent = e instanceof Error ? e.message : '牌桌暂不可用，请重试。';
+  }
+  function clearReading() {
+    stopReading?.();
+    stopReading = undefined;
+    error.hidden = true;
+    phase = 'setup';
+    viewingToday = false;
+    table.scrollTop = 0;
     results.replaceChildren();
-    status.textContent = '点击洗牌开始。';
-    updateRecommendation();
-  }, { signal });
-
-  board.addEventListener('click', async (event) => {
-    const button = (event.target as Element).closest('button');
-    if (!button || !current || busy || finished || button.dataset.revealed) return;
-    setBusy(true);
+    finish.replaceChildren();
+  }
+  async function reset() {
+    if (phase === 'done') question = '';
+    const id = ++generation;
+    clearReading();
+    ready = false;
+    busy = true;
+    cards = [];
+    deal = undefined;
+    hand.reset(v.desk.size);
+    render();
     try {
-      const { card, complete } = await ctx.invoke<{ card: DrawnCard; complete: boolean }>(
-        'reveal', [current.token, Number(button.dataset.index)],
-      );
-      if (signal.aborted) return;
-      const source = button.getBoundingClientRect();
-      button.dataset.revealed = 'true';
-      button.setAttribute('aria-label', `${card.position.labelZh} · ${cardLabel(card)}`);
-      const result = element('figure', 'tarot-result');
-      const scene = element('div', 'tarot-flip-scene');
-      const flip = element('div', 'tarot-flip');
-      flip.append(element('div', 'tarot-flip-back', '✦'));
-      const front = element('div', 'tarot-flip-front');
-      const img = element('img');
-      img.alt = card.nameEn;
-      img.dataset.orientation = card.orientation;
-      img.dataset.cardId = card.cardId;
-      front.append(img);
-      flip.append(front);
-      scene.append(flip);
-      const caption = element('figcaption');
-      caption.append(element('small', null, card.position.labelZh), element('strong', null, card.nameZh),
-        element('span', 'tarot-orientation', card.orientation === 'reversed' ? '逆位' : '正位'));
-      result.append(scene, caption);
-      const slot = results.children[card.position.index];
-      slot.replaceChildren(result);
-      void loadFace(img);
-      revealed += 1;
-      finished = complete;
-      if (complete) {
-        stage.dataset.complete = 'true';
-        board.hidden = true;
-        reading.hidden = false;
-        readingStatus.textContent = '正在发送解牌请求…';
-        status.textContent = '翻牌完成，正在发送解牌请求。';
-        const token = current.token;
-        void moveIntoSlot(scene, source).then(() => {
-          if (signal.aborted || current?.token !== token) return;
-          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          const target = stage.getBoundingClientRect().height > window.innerHeight * .72 ? reading : stage;
-          target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
-        });
-        if (!options.close) void loadHistory();
-        await publish();
-      } else {
-        void moveIntoSlot(scene, source);
-        status.textContent = `下一张 · ${current.positions[revealed].labelZh}`;
-      }
-    } catch (error) {
-      if (!signal.aborted) status.textContent = error instanceof Error ? error.message : '翻牌失败，请重试。';
+      await v.refresh();
+      if (signal.aborted || id !== generation) return;
+      deal = await ctx.invoke<Deal>('shuffle', [spread, '']);
+      if (signal.aborted || id !== generation) return;
+      ready = true;
+      hand.reset(deal.size);
+    } catch (e) {
+      report(e);
     } finally {
-      if (!signal.aborted) setBusy(false);
+      if (!signal.aborted && id === generation) {
+        busy = false;
+        render();
+      }
     }
-  }, { signal });
+  }
 
-  retry.addEventListener('click', async () => {
-    setBusy(true);
-    await publish();
-    if (!signal.aborted) setBusy(false);
-  }, { signal });
-
-  previous.addEventListener('click', () => shiftMonth(-1), { signal });
-  nextMonth.addEventListener('click', () => shiftMonth(1), { signal });
-  today.addEventListener('click', () => {
-    selectedDate = history?.date;
-    void loadHistory('');
-  }, { signal });
-  refresh.addEventListener('click', () => { void loadHistory(); }, { signal });
-  month.addEventListener('change', () => {
-    selectedDate = undefined;
-    void loadHistory();
-  }, { signal });
-  calendar.addEventListener('click', (event) => {
-    const date = (event.target as Element).closest('button')?.dataset.date;
-    if (!date) return;
-    selectedDate = selectedDate === date ? undefined : date;
-    showRecords();
-  }, { signal });
-  records.addEventListener('click', (event) => {
-    if (!(event.target as Element).closest('[data-clear-date]')) return;
-    selectedDate = undefined;
-    showRecords();
-  }, { signal });
-  if (!options.close) void loadHistory();
+  async function fan(auto: boolean) {
+    if (!deal || busy || !ready || isLocked()) return;
+    busy = true;
+    error.hidden = true;
+    render();
+    try {
+      if (auto) await hand.auto();
+      else if (hand.mode === 'mix') hand.gather();
+      if (signal.aborted) return;
+      const plan: Arrangement = { order: hand.order, spread, practice, question: practice ? '' : question };
+      const r = await ctx.invoke<Pick<Deal, 'date' | 'positions'>>('arrange', [deal.token, plan]);
+      if (signal.aborted) return;
+      Object.assign(deal, r);
+      phase = 'draw';
+      slots(results, spread);
+      render();
+      hand.resize();
+      hand.spread();
+      sound('drop');
+    } catch (e) {
+      ready = false;
+      report(e);
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+  function complete(entry: Reading, existing = false) {
+    viewingToday = existing;
+    phase = 'done';
+    render();
+    stopReading = readingPanel(v, results, finish, {
+      entry,
+      practice,
+      together: pair,
+      existing,
+      token: existing ? undefined : deal?.token,
+      reset: () => void returnHome(),
+    });
+  }
+  function showToday() {
+    if (busy || phase !== 'setup' || !v.desk.today) return;
+    const entry = v.desk.today;
+    slots(results, 'daily');
+    complete(entry, true);
+    void reveal(v, results, entry.cards[0], back);
+  }
+  async function pick(id: number, source: Source) {
+    if (!deal || busy || phase !== 'draw') return;
+    busy = true;
+    error.hidden = true;
+    render();
+    try {
+      const { card, complete: done } = await ctx.invoke<{ card: DrawnCard; complete: boolean }>('reveal', [
+        deal.token,
+        id,
+      ]);
+      if (signal.aborted) return;
+      if (card.position.index !== cards.length) throw new Error('牌位不同步，请重新洗牌。');
+      cards.push(card);
+      hand.remove(id);
+      if (done) {
+        phase = 'done';
+        render();
+      }
+      await reveal(v, results, card, back, source);
+      if (signal.aborted) return;
+      if (done) complete({ date: deal.date, spread, cards, question: practice ? undefined : question });
+      else sound('drop');
+    } catch (e) {
+      hand.stopLift();
+      report(e);
+    } finally {
+      if (!signal.aborted) {
+        busy = false;
+        render();
+      }
+    }
+  }
+  apply();
+  ctx.watchAppearance((look) => {
+    v.look = look;
+    apply();
+  });
+  void reset().then(() => {
+    if (!signal.aborted && options.study && ready && !modal.open) v.learn();
+  });
+  ctx.every(() => {
+    if (phase !== 'setup' || busy || modal.open || document.hidden) return;
+    const day = v.desk.date;
+    void v
+      .refresh()
+      .then(() => {
+        if (
+          !signal.aborted &&
+          !busy &&
+          phase === 'setup' &&
+          (day !== v.desk.date || v.desk.size !== deal?.size)
+        )
+          void reset();
+      })
+      .catch(() => {
+        /* Manual actions display connection errors. */
+      });
+  }, 60_000);
 }
-
 function mount(ctx: WebUiPanelContext): void {
   const images = new Map<string, Promise<string>>();
   const urls = new Set<string>();
-  ctx.signal.addEventListener('abort', () => {
-    for (const url of urls) URL.revokeObjectURL(url);
-  }, { once: true });
+  ctx.signal.addEventListener(
+    'abort',
+    () => {
+      for (const url of urls) URL.revokeObjectURL(url);
+    },
+    { once: true },
+  );
 
   mountTable({
     root: ctx.root,
@@ -597,15 +649,18 @@ function mount(ctx: WebUiPanelContext): void {
       const key = `${face}/${id}`;
       let pending = images.get(key);
       if (!pending) {
-        pending = ctx.invokeBinary('card-image', [id, face]).then((blob) => {
-          if (ctx.signal.aborted) throw new Error('Panel closed');
-          const url = URL.createObjectURL(blob);
-          urls.add(url);
-          return url;
-        }).catch((error) => {
-          images.delete(key);
-          throw error;
-        });
+        pending = ctx
+          .invokeBinary('card-image', [id, face])
+          .then((blob) => {
+            if (ctx.signal.aborted) throw new Error('Panel closed');
+            const url = URL.createObjectURL(blob);
+            urls.add(url);
+            return url;
+          })
+          .catch((error) => {
+            images.delete(key);
+            throw error;
+          });
         images.set(key, pending);
       }
       return pending;
@@ -619,33 +674,57 @@ function mount(ctx: WebUiPanelContext): void {
         try {
           const settings = await ctx.invoke<Appearance>('settings');
           if (!ctx.signal.aborted) callback(settings);
-        } catch { /* Keep the last theme while the connection is unavailable. */ }
+        } catch {
+          /* Keep the last theme while the connection is unavailable. */
+        }
       };
       void refresh();
-      ctx.interval(() => { void refresh(); }, 2000);
+      ctx.interval(() => {
+        void refresh();
+      }, 2000);
     },
   });
 }
 
-function mountGuide(ctx: WebUiPanelContext): void {
-  const root = element('div', 'daily-tarot');
-  const guide = element('section', 'tarot-section tarot-guide');
-  guide.append(element('h2', null, '使用手册'));
-  const instructions = [
-    ['呼出箱庭', '在 Coo 聊天里单独发「今日塔罗」「每日占卜」或「塔罗占卜」。也可以说「打开二选一塔罗箱庭，我自己选牌」，或从扩展的「塔罗牌桌」开始。'],
-    ['写问题，选牌阵', '问题可留空。填写后会高亮一个推荐牌阵，并说明理由。你可以用推荐，也可以点选其他牌阵，再点洗牌。'],
-    ['亲手翻牌', '从牌扇里点牌，牌会逐张进入右侧对应位置。翻完会自动滚到成阵或解牌区域。每日一抽当天锁定。'],
-    ['读解牌和回顾', '箱庭会显示 Coo 实际说出的文字，右上角可以关闭。在抽牌日历查看记录，或问 Coo「最近五天我抽了什么，当时怎么解的？」。没有存档原文的旧记录会注明。'],
-  ];
-  const steps = element('ol');
-  for (const [title, body] of instructions) {
-    const item = element('li');
-    item.append(element('strong', null, title), element('p', null, body));
-    steps.append(item);
-  }
-  guide.append(steps, element('p', 'tarot-reading-notice', '塔罗仅供自我观察，不构成指导意见，请勿用于重大决策。'));
-  root.append(guide);
-  ctx.root.append(root);
+function mountGuide(ctx: WebUiPanelContext) {
+  const box = el('section', 'daily-tarot dt-guide');
+  box.append(el('h2', null, '塔罗箱庭 · 使用手册'));
+  for (const [title, content] of [
+    [
+      '开始',
+      '说「今日塔罗」或「打开二选一塔罗箱庭」。点上方「切换牌阵」或牌阵名可选择 16 种牌阵，也可以写下问题，查看推荐。',
+    ],
+    [
+      '学塔罗',
+      '说「学塔罗」或点牌桌上方的「学塔罗」。16 节课都先让你看图，再换牌试一次。练牌有 78 张独立题目，可以放大、同牌换位、做札记和跨天复习。',
+    ],
+    [
+      '请 Coo 追问',
+      '每次先预览，默认只发牌与题目。自愿勾选才附上本次回答。主聊天是否出声取决于桌宠语音设置。「本机朗读」仅使用设备的本地中文音色。',
+    ],
+    ['洗牌', '在牌堆上按住拖动，继续揉洗到满意，收拢、切牌或直接展开。点击一键洗牌可以快速开局。'],
+    [
+      '抽牌',
+      '整副牌在下方一次摊开。沿牌边移动，轻点或向上抽出。也可聚焦牌堆后用左右方向键、Home 和 End 定位，回车翻牌。抽完即可看画面和正逆位详解。单牌点图放大，多牌点不同的牌切换详解。',
+    ],
+    [
+      '一起看',
+      '每日一抽可选“和 Coo 一起看”。各自选一处细节，等双方都选好才揭晓。没收到回应可以跳过。自由练习不记入历史，不会请求 Coo 解牌。',
+    ],
+    [
+      '回看与分享',
+      '解牌页左上角可「返回牌桌」，也可按 Esc。历史中可查最近七天、整月或指定日期。每日牌可留一句本机随记。每种牌阵都可生成纪念卡，只包含预览中的内容。',
+    ],
+    [
+      '每日邀约',
+      '在设置里开启并选时间。到了时间、当天尚未抽牌时，随下次交流邀请一次。回复「今日塔罗」即可，忽略也不会代抽。',
+    ],
+  ])
+    box.append(el('h3', null, title), el('p', null, content));
+  box.append(el('small', null, '塔罗仅供自我观察，请勿据此做重大决定。'));
+  ctx.root.append(box);
 }
 
-export default { panels: { 'tarot-table': { mount }, 'tarot-guide': { mount: mountGuide } } } satisfies WebUiClientBundle;
+export default {
+  panels: { 'tarot-table': { mount }, 'tarot-guide': { mount: mountGuide } },
+} satisfies WebUiClientBundle;

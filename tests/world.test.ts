@@ -99,7 +99,7 @@ describe('Daily Tarot World', () => {
     const drawTool = world.tools().find((t) => t.name === 'tarot_draw')!;
     const result = await drawTool.handler({ spread: 'unknown' }, {} as ToolCallContext);
     expect(result).toEqual({
-      text: '不支持的牌阵 "unknown"，可用牌阵：daily、timeline、choice、mind_body_spirit、relationship、career、situation_action、resources_action、horseshoe、celtic_cross、year_ahead。',
+      text: '不支持的牌阵 "unknown"，可用牌阵：daily、timeline、choice、mind_body_spirit、relationship、career、situation_action、resources_action、lens、mirror、boundary、week_review、creative、horseshoe、celtic_cross、year_ahead。',
       failed: true,
     });
   });
@@ -278,7 +278,8 @@ it('shows the spoken text verbatim only for the turn that receives the completed
     const call = (method: string, args: unknown[]) => world.webUi!().invoke!('tarot-table', method, args);
     const { token } = await call('shuffle', ['timeline']) as { token: string };
     for (const index of [0, 1, 2]) await call('reveal', [token, index]);
-    await call('publish', [token]);
+    const published = await call('publish', [token]) as { archive: { id: string; date: string; spread: string } };
+    expect(published.archive).toEqual({ id: expect.any(String), date: expect.any(String), spread: 'timeline' });
     records.push(speech(2, '开场前的其他聊天'));
     expect(await call('transcript', [token])).toEqual({ state: 'waiting', lines: [] });
     world.onEventsSettled?.(host.events, 'delivered');
@@ -293,7 +294,7 @@ it('shows the spoken text verbatim only for the turn that receives the completed
     });
     const reopened = DAILY_TAROT.create(fakeWorldContext(DAILY_TAROT, { scratchDir }));
     const entries = await reopened.webUi!().invoke!('tarot-table', 'history', []);
-    expect(entries).toMatchObject({ readings: [{ transcript: ['过去：先看第一张。', '现在有两个选择。\n慢慢来。'] }] });
+    expect(entries).toMatchObject({ readings: [{ ...published.archive, transcript: ['过去：先看第一张。', '现在有两个选择。\n慢慢来。'] }] });
     const history = reopened.tools().find((tool) => tool.name === 'tarot_history')!;
     const reply = await history.handler({ days: 5 }, {} as ToolCallContext);
     expect(reply).toContain('当时的解牌原文');

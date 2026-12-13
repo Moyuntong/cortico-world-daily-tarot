@@ -79,7 +79,7 @@ jobs:
           const [pack] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/pack.json', 'utf8'));
           const paths = pack.files.map(file => file.path);
           const required = ['overlay/tarot-overlay-win32.exe', 'overlay/tarot-overlay-macos', 'overlay/index.html',
-            'dist/webui.js', 'dist/webui.css', 'dist/overlay.js', 'dist/overlay.css', 'describe.json'];
+            'dist/v5/webui.js', 'dist/v5/webui.css', 'dist/v5/overlay.js', 'dist/v5/overlay.css', 'describe.json'];
           const missing = required.filter(path => !paths.includes(path));
           const cards = paths.filter(path => /^assets\/cards\/.*\.jpg$/.test(path)).length;
           if (missing.length || cards !== 156) throw new Error(JSON.stringify({ missing, cards }));

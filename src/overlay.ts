@@ -25,6 +25,7 @@ export function loadCardImage(id: string, face = DEFAULT_APPEARANCE.cardFace): P
 interface Session {
   spread: SpreadId;
   question?: string;
+  study?: boolean;
   expires: number;
   draft?: string;
 }
@@ -61,8 +62,8 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
 
 const STATIC: Record<string, [string, string]> = {
   '/': ['overlay/index.html', 'text/html; charset=utf-8'],
-  '/overlay.js': ['dist/overlay.js', 'text/javascript; charset=utf-8'],
-  '/overlay.css': ['dist/overlay.css', 'text/css; charset=utf-8'],
+  '/overlay.js': ['dist/v5/overlay.js', 'text/javascript; charset=utf-8'],
+  '/overlay.css': ['dist/v5/overlay.css', 'text/css; charset=utf-8'],
 };
 
 export class TarotOverlay {
@@ -107,7 +108,7 @@ export class TarotOverlay {
     });
   }
 
-  async createLink(spread: SpreadId, question?: string): Promise<string> {
+  async createLink(spread: SpreadId, question?: string, study=false): Promise<string> {
     const origin = await this.listen();
     if (this.stopped) throw new Error('牌桌服务已经关闭');
     const token = randomBytes(24).toString('base64url');
@@ -115,12 +116,12 @@ export class TarotOverlay {
       if (session.expires <= Date.now()) this.sessions.delete(id);
     }
     if (this.sessions.size >= 32) this.sessions.delete(this.sessions.keys().next().value!);
-    this.sessions.set(token, { spread, question, expires: Date.now() + LIFETIME });
+    this.sessions.set(token, { spread, question, study: study || undefined, expires: Date.now() + LIFETIME });
     return origin + '/#' + token;
   }
 
-  async open(spread: SpreadId, question?: string): Promise<{ url: string; mode: 'overlay' | 'browser' | 'link' }> {
-    const url = await this.createLink(spread, question);
+  async open(spread: SpreadId, question?: string, study=false): Promise<{ url: string; mode: 'overlay' | 'browser' | 'link' }> {
+    const url = await this.createLink(spread, question,study);
 
     if (process.platform === 'darwin' || process.platform === 'win32') {
       const binary = process.platform === 'win32'
@@ -193,6 +194,9 @@ export class TarotOverlay {
     try {
       if (!this.matchesHost(request)) throw new RequestError(403, '无效主机');
       const path = new URL(request.url ?? '/', this.origin()).pathname;
+      if (request.method === 'GET' && path === '/favicon.ico') {
+        response.writeHead(204); response.end(); return;
+      }
       const file = Object.hasOwn(STATIC, path) ? STATIC[path] : undefined;
       const asset = path.match(/^\/assets\/cards\/(roses-lilies\/)?([^/]+)\.jpg$/);
       const card = asset?.[2];
@@ -220,7 +224,15 @@ export class TarotOverlay {
   }
 
   private async action(path: string, session: Session, body: Record<string, unknown>): Promise<unknown> {
-    if (path === '/api/settings') return { spread: session.spread, question: session.question, ...this.appearance() };
+    if (path === '/api/settings') return { spread: session.spread, question: session.question, study:session.study, ...this.appearance() };
+    if(path==='/api/narrate'||path==='/api/study'||path==='/api/coach'||path==='/api/coached')return this.invoke(path.slice(5),[body.request]);
+    if (path === '/api/desk') return this.invoke('desk', []);
+    if (path === '/api/preferences') return this.invoke('preferences', [body.key, body.value]);
+    if (path === '/api/together' || path === '/api/observed' || path === '/api/observe') {
+      return this.invoke(path.slice(5), [body.date, body.choice]);
+    }
+    if (path === '/api/note') return this.invoke('note', [body.date, body.patch]);
+    if (path === '/api/history') return this.invoke('history', [body.month]);
     if (path === '/api/appearance') return this.invoke('appearance', [body.key, body.value]);
     if (path === '/api/shuffle') {
       const spread = body.spread ?? session.spread;
@@ -234,6 +246,7 @@ export class TarotOverlay {
       return table;
     }
     if (!session.draft || body.token !== session.draft) throw new RequestError(409, '请先洗牌');
+    if (path === '/api/arrange') return this.invoke('arrange', [session.draft, body.plan]);
     if (path === '/api/reveal') return this.invoke('reveal', [session.draft, body.index]);
     if (path === '/api/transcript') return this.invoke('transcript', [session.draft]);
     if (path === '/api/draw-complete') return this.invoke('publish', [session.draft]);
